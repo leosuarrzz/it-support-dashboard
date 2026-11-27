@@ -239,6 +239,31 @@ table.tb{width:100%;border-collapse:collapse;font-size:13.5px}
 @media (prefers-color-scheme: dark){:root:where(:not([data-theme="light"])) .segpill{background:rgba(120,120,135,.45)}}
 .seg.pilled>button.on{background:transparent!important;box-shadow:none!important}
 .f input,.f textarea,.f select{transition:border-color .2s,box-shadow .25s}
+/* Más animaciones: gráficos que crecen, listas que entran al filtrar, el menú con una pastilla que se desliza,
+   meses que se deslizan, mails nuevos que brillan al llegar y notificaciones que se van al marcarlas vistas. */
+@keyframes crece{from{transform:scaleY(0)}} @keyframes ancho{from{transform:scaleX(0)}} @keyframes dibuja{from{stroke-dashoffset:1}}
+@keyframes aparece{from{opacity:0;transform:scale(0)}} @keyframes brillo{from{background-color:var(--accent-soft)}}
+@keyframes desdeDer{from{opacity:0;transform:translateX(26px)}} @keyframes desdeIzq{from{opacity:0;transform:translateX(-26px)}}
+@keyframes zoomin{from{opacity:0;transform:scale(.92)}} @keyframes abre{from{opacity:0;transform:translateY(-6px)}}
+.view .chart path.vb,.cambia .chart path.vb{transform-box:fill-box;transform-origin:50% 100%;animation:crece .7s cubic-bezier(.22,1,.36,1) backwards;animation-delay:calc(var(--i,0) * 35ms + .1s)}
+.view .chart path.vl,.cambia .chart path.vl{stroke-dasharray:1;animation:dibuja 1.1s cubic-bezier(.4,0,.2,1) .35s backwards}
+.view .chart circle.vd,.cambia .chart circle.vd{transform-box:fill-box;transform-origin:center;animation:aparece .4s cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:calc(var(--i,0) * 60ms + .5s)}
+.view .hb .bar span,.cambia .hb .bar span{transform-origin:0 50%;animation:ancho .8s cubic-bezier(.22,1,.36,1) backwards;animation-delay:calc(var(--i,0) * 45ms + .15s)}
+.cambia .list>.row{animation:sube .42s cubic-bezier(.22,1,.36,1) backwards}
+.view .list>.row:nth-child(2),.cambia .list>.row:nth-child(2){animation-delay:30ms}.view .list>.row:nth-child(3),.cambia .list>.row:nth-child(3){animation-delay:60ms}
+.view .list>.row:nth-child(4),.cambia .list>.row:nth-child(4){animation-delay:90ms}.view .list>.row:nth-child(5),.cambia .list>.row:nth-child(5){animation-delay:120ms}
+.view .list>.row:nth-child(6),.cambia .list>.row:nth-child(6){animation-delay:150ms}.view .list>.row:nth-child(n+7),.cambia .list>.row:nth-child(n+7){animation-delay:180ms}
+.cambia.tab .split>.card{animation:sube .5s cubic-bezier(.22,1,.36,1) backwards}.cambia.tab .split>.card+.card{animation-delay:70ms}
+.calg.mesSig{animation:desdeDer .38s cubic-bezier(.22,1,.36,1)}.calg.mesAnt{animation:desdeIzq .38s cubic-bezier(.22,1,.36,1)}
+.gm.abre{animation:abre .32s cubic-bezier(.22,1,.36,1)}
+.row.llego{animation:llega .5s cubic-bezier(.34,1.4,.64,1) backwards,brillo 2.4s ease-out .2s backwards}
+.notif .row.sale{animation:hundir .26s ease-in forwards}
+.badge.pop{animation:pop .45s cubic-bezier(.34,1.56,.64,1)}
+.visor img{animation:zoomin .35s cubic-bezier(.22,1,.36,1)}
+.navpill{position:absolute;left:0;top:0;border-radius:14px;background:var(--glass-strong);border:1px solid var(--glass-brd);box-shadow:0 4px 18px rgba(30,40,90,.10),var(--glass-hi);pointer-events:none;z-index:0;transition:transform .45s cubic-bezier(.32,.72,0,1),width .45s,height .45s}
+.side .nav,.side .brand,.side .buscarbtn{position:relative;z-index:1}
+.side.pilled .nav.on{background:transparent;border-color:transparent;box-shadow:none}
+input[type=checkbox]{transition:transform .2s cubic-bezier(.34,1.56,.64,1)}input[type=checkbox]:active{transform:scale(.82)}
 .composer{position:sticky;bottom:-20px;background:var(--card);padding:14px 0 6px;margin-top:10px;border-top:1px solid var(--sep)}
 .composer textarea{width:100%;border:1px solid var(--sep);background:var(--card2);border-radius:12px;padding:10px 12px;min-height:70px;resize:vertical;outline:none}
 .composer textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
@@ -938,6 +963,7 @@ function renderNav() {
   const nm = S.msg.gmail ? S.msg.gmail.noLeidos : '';
   const al = alertas();
   const nn = notifNuevas();
+  const antB = {}; $('#side').querySelectorAll('.nav[data-go]').forEach(b => { const x = b.querySelector('.badge'); antB[b.dataset.go] = x ? x.textContent : ''; });
   const badge = { inicio: nn.total || '', avisos: nn.avisos || '', tickets: np, mensajes: nm || '', vencimientos: al.venc || '', prestamos: al.prest || '', altas: al.altas || '', licencias: (S.col && ticketsLicencia().length) || '' };
   $('#side').innerHTML = `
     <div class="brand"><div class="logo">A</div><div><b>Soporte IT</b><span>ACME · ACME SUR</span></div></div>
@@ -946,8 +972,20 @@ function renderNav() {
     <div class="sp"></div>
     <button class="nav" data-act="personalizar">${ntile('tema', 'palette')}<span>Personalizar</span></button>
     <div class="foot">${ic('lock', 2).replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px"')} ${esc(S.boot ? S.boot.usuario : '')}</div>`;
+  if (renderNav.hecho) $('#side').querySelectorAll('.nav[data-go]').forEach(b => { const x = b.querySelector('.badge'); if (x && x.textContent !== antB[b.dataset.go]) x.classList.add('pop'); });
+  renderNav.hecho = true; navPill();
   if (renderNav.ult !== S.view) { if (renderNav.ult) { const n = $('#side .nav.on .nt'); if (n) n.classList.add('pop'); } renderNav.ult = S.view; }
   $('#mbar').innerHTML = vistasNav().filter(v => ['inicio', 'tickets', 'mensajes', 'stats', 'inventario'].includes(v[0])).map(([k, n, i]) => `<button class="${S.view === k ? 'on' : ''}" data-go="${k}">${ic(i)}${n}</button>`).join('');
+}
+/* La pastilla del menú se desliza desde la sección anterior hasta la nueva. */
+function navPill() {
+  const side = $('#side'), on = side.querySelector('.nav.on');
+  if (!on || !on.offsetWidth) { side.classList.remove('pilled'); return; }
+  const p = document.createElement('span'); p.className = 'navpill'; side.prepend(p);
+  const to = [on.offsetLeft, on.offsetTop, on.offsetWidth, on.offsetHeight], de = navPill.ult;
+  const pon = v => { p.style.transform = 'translate(' + v[0] + 'px,' + v[1] + 'px)'; p.style.width = v[2] + 'px'; p.style.height = v[3] + 'px'; };
+  if (de && de.join() !== to.join()) { p.style.transition = 'none'; pon(de); void p.offsetWidth; p.style.transition = ''; }
+  pon(to); navPill.ult = to; side.classList.add('pilled');
 }
 function go(v) { if (S.view !== v) contarNums.ya = {}; S.view = v; renderNav(); render(true); window.scrollTo(0, 0); if (v === 'mensajes' && S.msg.gmail && Date.now() - (S.msg.gmailT || 0) > 60000) refrescoMail(); }
 function render(anim) {
@@ -955,10 +993,12 @@ function render(anim) {
   const f = { inicio: vInicio, avisos: vAvisos, calendario: vCalendario, tickets: vTickets, mensajes: vMensajes, stats: vStats, inventario: vInventario, prestamos: vPrestamos, vencimientos: vVencimientos, licencias: vLicencias, instructivos: vInstructivos, jsm: vJsm, altas: vAltas, proveedores: vProveedores, personas: vPersonas, ajustes: vAjustes }[S.view];
   /* La lista de la izquierda (mails o chats) no vuelve al principio cuando abrís algo: se guarda dónde estaba. */
   const lp = m.querySelector('.split>.pane'), cl = [S.view, S.msg.tab, S.msg.gfiltro, S.msg.gq].join('|'), lt = lp && render.cl === cl ? lp.scrollTop : 0;
-  m.innerHTML = `<div class="${anim ? 'view' : ''}">${f()}</div>`;
+  const cb = render.cambio || ''; render.cambio = '';
+  m.innerHTML = `<div class="${anim ? 'view' : ''}${cb && !anim ? ' cambia ' + cb : ''}">${f()}</div>`;
   render.cl = cl; if (lt) { const np = m.querySelector('.split>.pane'); if (np) np.scrollTop = lt; }
   (render.after || []).forEach(fn => fn()); render.after = [];
   if (S.view === 'mensajes' && S.msg.tab === 'gmail') montarMails();
+  S.msg.expId = null;
   if (S.view === 'mensajes' && S.msg.tab === 'slack') slackAbajo();
   if (S.msg.gEntra && S.msg.hilo && S.msg.hilo !== 'cargando') { const g = $('#main .gmhilo'); if (g) { g.classList.add('entra'); S.msg.gEntra = false; } }
   pills(m); contarNums();
@@ -1020,14 +1060,14 @@ function vbars(labels, bar, line, opt) {
   let g = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--grid)"/><text class="ax" x="${L - 8}" y="${y(t) + 4}" text-anchor="end">${fmtN(Math.round(t))}</text>`).join('');
   labels.forEach((lab, i) => {
     const v = bar.values[i] || 0, x = L + cw * i + (cw - bw) / 2, yy = y(v), h = H - B - yy, r = Math.min(4, h);
-    if (v > 0) g += `<path d="M${x},${H - B} V${yy + r} Q${x},${yy} ${x + r},${yy} H${x + bw - r} Q${x + bw},${yy} ${x + bw},${yy + r} V${H - B} Z" fill="${bar.color || 'var(--series-1)'}"/>`;
+    if (v > 0) g += `<path class="vb" style="--i:${i}" d="M${x},${H - B} V${yy + r} Q${x},${yy} ${x + r},${yy} H${x + bw - r} Q${x + bw},${yy} ${x + bw},${yy + r} V${H - B} Z" fill="${bar.color || 'var(--series-1)'}"/>`;
     g += `<text class="ax" x="${L + cw * i + cw / 2}" y="${H - 8}" text-anchor="middle">${esc(lab)}</text>`;
   });
   if (line) {
     const pts = line.values.map((v, i) => v == null ? null : [L + cw * i + cw / 2, y(v)]);
     let d = ''; pts.forEach((p, i) => { if (!p) return; d += (d && pts[i - 1] ? 'L' : 'M') + p[0] + ',' + p[1]; });
-    g += `<path d="${d}" fill="none" stroke="${line.color || 'var(--series-2)'}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-    pts.forEach(p => { if (p) g += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${line.color || 'var(--series-2)'}" stroke="var(--surface-chart)" stroke-width="2"/>`; });
+    g += `<path class="vl" pathLength="1" d="${d}" fill="none" stroke="${line.color || 'var(--series-2)'}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    pts.forEach((p, i) => { if (p) g += `<circle class="vd" style="--i:${i}" cx="${p[0]}" cy="${p[1]}" r="4" fill="${line.color || 'var(--series-2)'}" stroke="var(--surface-chart)" stroke-width="2"/>`; });
   }
   labels.forEach((lab, i) => {
     const tip = `<b>${esc(opt.tipLabel ? opt.tipLabel(i) : lab)}</b><div class="k"><span><i style="background:${bar.color || 'var(--series-1)'}"></i>${esc(bar.name)}</span><b>${fmtN(bar.values[i] || 0)}</b></div>` + (line && line.values[i] != null ? `<div class="k"><span><i style="background:${line.color || 'var(--series-2)'}"></i>${esc(line.name)}</span><b>${fmtN(line.values[i])}</b></div>` : '');
@@ -1041,7 +1081,7 @@ function hbars(rows, opt) {
   opt = opt || {};
   if (!rows.length) return `<div class="empty">Sin datos para este filtro.</div>`;
   const max = Math.max(1, ...rows.map(r => r.value)); const tot = rows.reduce((a, r) => a + r.value, 0) || 1;
-  return `<div class="hb">${rows.map(r => `<div class="it" ${r.go ? `data-filtro='${esc(JSON.stringify(r.go))}' style="cursor:pointer"` : ''} data-tip="${esc(`<b>${esc(r.label)}</b>${fmtN(r.value)} tickets · ${Math.round(r.value / tot * 100)}%`)}"><div class="l">${esc(r.label)}</div><div class="bar"><span style="width:${r.value / max * 100}%"></span></div><div class="v">${fmtN(r.value)}</div></div>`).join('')}</div>`;
+  return `<div class="hb">${rows.map((r, i) => `<div class="it" ${r.go ? `data-filtro='${esc(JSON.stringify(r.go))}' style="cursor:pointer"` : ''} data-tip="${esc(`<b>${esc(r.label)}</b>${fmtN(r.value)} tickets · ${Math.round(r.value / tot * 100)}%`)}"><div class="l">${esc(r.label)}</div><div class="bar"><span style="width:${r.value / max * 100}%;--i:${i}"></span></div><div class="v">${fmtN(r.value)}</div></div>`).join('')}</div>`;
 }
 function tabla(cols, rows) {
   return `<div class="scroll" style="max-height:320px"><table class="tb tview"><thead><tr>${cols.map((c, i) => `<th ${i ? 'style="text-align:right"' : ''}>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((v, i) => `<td class="${i ? 'num' : ''}">${esc(typeof v === 'number' ? fmtN(v) : v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -1139,7 +1179,8 @@ function moverVista(k, d) {
   cambioPrefs();
 }
 function cambioPrefs() {
-  aplicarPrefs(); renderNav(); render();
+  const hacer = () => { aplicarPrefs(); renderNav(); render(); };
+  if (document.startViewTransition && !quieto()) document.startViewTransition(hacer); else hacer();
   try { localStorage.setItem('prefs', JSON.stringify(PREFS)); localStorage.removeItem('tema'); } catch (x) {}
   if ($('#veil').classList.contains('on') && $('#pz')) abrirPersonalizar();
   clearTimeout(cambioPrefs.t);
@@ -1216,6 +1257,8 @@ async function notifVisto() {
   try {
     const [a, b, c] = await Promise.all([api('marcarVisto', 'slack'), api('marcarVisto', 'avisos'), api('marcarVisto', 'mail')]);
     if (S.notif) { S.notif.vistoSlack = a; S.notif.vistoAvisos = b; S.notif.vistoMail = c; }
+    const filas = document.querySelectorAll('.notif .list .row');
+    if (filas.length && !quieto()) { filas.forEach((r, i) => { r.style.animationDelay = Math.min(i, 8) * 25 + 'ms'; r.classList.add('sale'); }); await new Promise(r => setTimeout(r, 280 + Math.min(filas.length, 8) * 25)); }
     renderNav(); render(); toast('Listo, quedaron como vistas');
   } catch (er) { falla(er); }
 }
@@ -1329,7 +1372,8 @@ function vCalendario() {
   const porDia = {}; ev.forEach(e => diasEvento(e).forEach(k => (porDia[k] = porDia[k] || []).push(e)));
   const celdas = []; const c0 = diaDe(d);
   for (let i = 0; i < 42; i++) { const x = new Date(c0); x.setDate(c0.getDate() + i); celdas.push(x); }
-  const grid = `<div class="calg">${DIAS_SEM.map(n => `<div class="calh">${n}</div>`).join('')}${celdas.map(x => { const k = isoL(x), L = porDia[k] || []; return `<div class="cald ${x.getMonth() !== m - 1 ? 'fuera' : ''} ${k === hoy ? 'hoy' : ''}" data-act="evNuevo" data-f="${k}"><div class="caln">${x.getDate()}</div>${L.slice(0, 3).map(e => evPill(e, k)).join('')}${L.length > 3 ? `<button class="evmas" data-act="calDia" data-f="${k}">+${L.length - 3} más</button>` : ''}</div>`; }).join('')}</div>`;
+  const ga = D && C.anim ? ' ' + C.anim : ''; if (D) C.anim = '';
+  const grid = `<div class="calg${ga}">${DIAS_SEM.map(n => `<div class="calh">${n}</div>`).join('')}${celdas.map(x => { const k = isoL(x), L = porDia[k] || []; return `<div class="cald ${x.getMonth() !== m - 1 ? 'fuera' : ''} ${k === hoy ? 'hoy' : ''}" data-act="evNuevo" data-f="${k}"><div class="caln">${x.getDate()}</div>${L.slice(0, 3).map(e => evPill(e, k)).join('')}${L.length > 3 ? `<button class="evmas" data-act="calDia" data-f="${k}">+${L.length - 3} más</button>` : ''}</div>`; }).join('')}</div>`;
   const prox = ev.filter(e => (e.todoElDia ? e.fin || e.inicio : isoL(new Date(e.fin))) >= hoy).slice(0, 10);
   const gen = D && D.general;
   const cardGen = D && !gen ? `<div class="card"><h3>Calendario general</h3><div class="cap">Todavía no hay uno</div><p style="margin:0 0 12px;font-size:13.5px;color:var(--text2)">Creo "ACME · General" en tu Google Calendar para los eventos de la empresa (feriados, cierres, mudanzas). Después lo compartís con todos desde Google Calendar y cada app lo va a mostrar.</p><button class="btn pri" data-act="calCrearGen">${ic('plus', 2.2)} Crear ACME · General</button></div>` : '';
@@ -1464,7 +1508,10 @@ function renderSuave() {
   const scrolls = el => { const r = {}; el.querySelectorAll('*').forEach(x => { if (x.scrollHeight > x.clientHeight + 2) { const k = clave(x); (r[k] = r[k] || []).push(x); } }); return r; };
   const antes = {}; Object.entries(scrolls(main)).forEach(([k, L]) => { antes[k] = L.map(x => ({ top: x.scrollTop, abajo: x.scrollTop + x.clientHeight >= x.scrollHeight - 6 })); });
   const wy = window.scrollY;
+  const claveR = x => (x.dataset.mail || x.dataset.canal) + '|' + ((x.querySelector('.s') || {}).textContent || '');
+  const ya = new Set([...main.querySelectorAll('.row[data-mail],.row[data-canal]')].map(claveR));
   render();
+  if (ya.size) main.querySelectorAll('.row[data-mail],.row[data-canal]').forEach(x => { if (!ya.has(claveR(x))) x.classList.add('llego'); });
   vals.forEach(([id, v]) => { const x = document.getElementById(id); if (x && x.value !== v) x.value = v; });
   Object.entries(scrolls(main)).forEach(([k, L]) => L.forEach((x, i) => { const p = (antes[k] || [])[i]; if (!p) return; x.scrollTop = p.abajo && /conv-body/.test(k) ? x.scrollHeight : p.top; }));
   window.scrollTo(0, wy);
@@ -1623,6 +1670,7 @@ async function cargarGmail(silencioso) {
     r.hilos.forEach(h => { if (h.noLeido && LE[h.id] && Date.now() - LE[h.id] < 90000) { h.noLeido = false; r.noLeidos = Math.max(0, (r.noLeidos || 0) - 1); } });
     const igual = silencioso && firmaMails(r) === firmaMails(ant);
     S.msg.gmail = r; S.msg.gmailT = Date.now(); renderNav();
+    if (!silencioso) render.cambio = 'lista';
     if (!igual && ['inicio', 'mensajes'].includes(S.view)) (silencioso ? renderSuave : render)();
   }
   catch (e) { if (!silencioso) falla(e); S.msg.gmail = { noLeidos: 0, hilos: [], error: String(e.message || e) }; if (S.view === 'mensajes') render(); }
@@ -1740,8 +1788,9 @@ function mailMsgHtml(x, i, L) {
   const mail = (String(x.de || '').match(/<([^>]+)>/) || [])[1] || '';
   const f = new Date(x.fecha), fTxt = f.toLocaleString('es-UY', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
   const exp = L.length > 1 ? ` data-act="mailExp" data-m="${esc(x.id || '')}"` : '';
-  if (!abierto) return `<div class="gm cerrado"${exp}>${av(nombre)}<div class="gmm"><div class="gmh"><b>${esc(nombre)}</b>${x.borrador ? '<span class="chip warn">Borrador</span>' : ''}<span class="gmf">${(x.adjuntos || []).length ? ic('clip', 1.8) : ''}${fTxt}</span></div><div class="gms">${dirs(x.para).length ? `<span class="gmp">para ${esc(unicosTodos(dirs(x.para)).map(d => esYo(d) ? 'mí' : dirCorto(d)).join(', '))}</span> · ` : ''}${esc(String(x.cuerpo || '').replace(/\s+/g, ' ').slice(0, 180))}</div></div></div>`;
-  return `<div class="gm">${av(nombre)}<div class="gmm"><div class="gmh"${exp}><b>${esc(nombre)}</b>${mail ? `<span class="gme">&lt;${esc(mail)}&gt;</span>` : ''}${x.borrador ? '<span class="chip warn">Borrador</span>' : ''}<span class="gmf">${fTxt} (${fmtRel(x.fecha)})</span><button class="btn ghost sm ico" data-act="mailFoco" data-m="${esc(x.id || '')}" title="Responder a este mensaje">${ic('reply', 1.9)}</button><button class="btn ghost sm ico" data-act="reenviar" data-m="${esc(x.id || '')}" title="Reenviar este mensaje">${ic('fwd', 1.9)}</button></div>
+  const ab2 = x.id && x.id === S.msg.expId ? ' abre' : '';
+  if (!abierto) return `<div class="gm cerrado${ab2}"${exp}>${av(nombre)}<div class="gmm"><div class="gmh"><b>${esc(nombre)}</b>${x.borrador ? '<span class="chip warn">Borrador</span>' : ''}<span class="gmf">${(x.adjuntos || []).length ? ic('clip', 1.8) : ''}${fTxt}</span></div><div class="gms">${dirs(x.para).length ? `<span class="gmp">para ${esc(unicosTodos(dirs(x.para)).map(d => esYo(d) ? 'mí' : dirCorto(d)).join(', '))}</span> · ` : ''}${esc(String(x.cuerpo || '').replace(/\s+/g, ' ').slice(0, 180))}</div></div></div>`;
+  return `<div class="gm${ab2}">${av(nombre)}<div class="gmm"><div class="gmh"${exp}><b>${esc(nombre)}</b>${mail ? `<span class="gme">&lt;${esc(mail)}&gt;</span>` : ''}${x.borrador ? '<span class="chip warn">Borrador</span>' : ''}<span class="gmf">${fTxt} (${fmtRel(x.fecha)})</span><button class="btn ghost sm ico" data-act="mailFoco" data-m="${esc(x.id || '')}" title="Responder a este mensaje">${ic('reply', 1.9)}</button><button class="btn ghost sm ico" data-act="reenviar" data-m="${esc(x.id || '')}" title="Reenviar este mensaje">${ic('fwd', 1.9)}</button></div>
     ${x.para || x.cc ? `<div class="dest">para ${esc(x.para || '')}${x.cc ? ` · CC: ${esc(x.cc)}` : ''}</div>` : ''}
     ${x.html ? `<div class="mframe" data-mid="${esc(x.id || '')}"></div><button class="mcit" data-act="mailCitado" data-m="${esc(x.id || '')}" hidden title="Mostrar u ocultar el texto citado">•••</button>` : `<div class="b">${esc(x.cuerpo)}</div>`}
     ${(x.adjuntos || []).length ? `<div class="adjs">${x.adjuntos.map((a, i) => { const n = typeof a === 'string' ? a : a.nombre; return `<button class="chip adj" data-act="bajarAdj" data-m="${esc(x.id || '')}" data-i="${i}" title="Descargar">${ic('clip', 1.8)} ${esc(n)}${a.tam ? ` <span style="color:var(--text3)">${fmtTam(a.tam)}</span>` : ''}</button>`; }).join(' ')}</div>` : ''}</div></div>`;
@@ -3011,13 +3060,14 @@ document.addEventListener('click', async e => {
     if (n === 'jiraFiltro' && S.jira && (S.jira.modo || '') !== jiraModo()) S.jira = null;
     if (n === 'jf.mesa') { S.jf.tipo = null; S.jf.campos = null; S.jf.extra = {}; }
     if (n.startsWith('tk.')) S.tk.lim = 150;
+    render.cambio = n === 'msg.tab' ? 'tab' : 'lista';
     return render();
   }
   const a = el.dataset.act;
   if (a === 'cerrar') return cerrarSheet();
   if (a === 'mailMas') { cargarMasMails(); return; }
   if (a === 'mailVerTodos') { S.msg.verTodos = true; return renderSuave(); }
-  if (a === 'mailExp') { const k = el.dataset.m, A = S.msg.abiertos = S.msg.abiertos || {}, L = Array.isArray(S.msg.hilo) ? S.msg.hilo : [], ult = L.length && L[L.length - 1].id === k; A[k] = ult ? A[k] === false : !A[k]; return renderSuave(); }
+  if (a === 'mailExp') { const k = el.dataset.m, A = S.msg.abiertos = S.msg.abiertos || {}, L = Array.isArray(S.msg.hilo) ? S.msg.hilo : [], ult = L.length && L[L.length - 1].id === k; A[k] = ult ? A[k] === false : !A[k]; S.msg.expId = k; return renderSuave(); }
   if (a === 'mailFoco' && el.dataset.m) { S.msg.rp.msgId = el.dataset.m; S.msg.rp.para = null; render(); }
   if (a === 'mailParaAdd') { const v = paraActual(S.msg.hilo).trim(); S.msg.rp.para = (v ? v.replace(/[,;\s]+$/, '') + ', ' : '') + el.dataset.v; render(); return; }
   if (a === 'mailParaReset') { Object.assign(S.msg.rp, { msgId: '', para: null, cc: '', cco: '', verCc: false }); render(); return; }
@@ -3044,7 +3094,7 @@ document.addEventListener('click', async e => {
   if (a === 'evColor') return evColor(el.dataset.id, el.dataset.c);
   if (a === 'evColorNuevo') { S.evColor = el.dataset.c; $('#ev_cols').innerHTML = evColores(S.evColor, 'evColorNuevo'); return; }
   if (a === 'calDia') return verDia(el.dataset.f);
-  if (a === 'calMes') { const d = +el.dataset.d; if (!d) S.cal.mes = new Date().toISOString().slice(0, 7); else { const [y, m] = S.cal.mes.split('-').map(Number), x = new Date(y, m - 1 + d, 1, 12); S.cal.mes = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); } return render(); }
+  if (a === 'calMes') { const d = +el.dataset.d; S.cal.anim = d > 0 ? 'mesSig' : d < 0 ? 'mesAnt' : ''; if (!d) S.cal.mes = new Date().toISOString().slice(0, 7); else { const [y, m] = S.cal.mes.split('-').map(Number), x = new Date(y, m - 1 + d, 1, 12); S.cal.mes = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); } return render(); }
   if (a === 'calCrearGen') return calCrearGen(el);
   if (a === 'mailCal') return mailACal();
   if (a === 'avPublicar') return avPublicar(el);
@@ -3186,7 +3236,7 @@ document.addEventListener('click', async e => {
 });
 const solCambio = k => { const v = $('#tsol') && $('#tsol').value.trim(); const t = S.T.find(x => x.key === k); return v && v !== (t && t.solucion) ? { solucion: v } : {}; };
 document.addEventListener('change', async e => {
-  if (e.target.id === 'gfiltro') { S.msg.gfiltro = e.target.value; S.msg.gmail = null; S.msg.hilo = null; S.msg.hiloId = null; return render(); }
+  if (e.target.id === 'gfiltro') { render.cambio = 'lista'; S.msg.gfiltro = e.target.value; S.msg.gmail = null; S.msg.hilo = null; S.msg.hiloId = null; return render(); }
   if (e.target.dataset.sadj) {
     const L = S.msg.sAdj, total = L.reduce((t, a) => t + a.tam, 0), fs = [...e.target.files];
     if (fs.some(f => f.size > 45 * 1048576)) toast('Hay archivos de más de 45 MB: subilos directo en Slack.');
