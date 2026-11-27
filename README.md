@@ -154,7 +154,8 @@ GitHub Pages.
 │   └── appsscript.json   # Manifest: OAuth scopes and web app settings
 ├── demo/
 │   └── index.html        # Offline demo with a mocked API and fake data
-└── docs/                 # Screenshots
+├── docs/                 # Screenshots
+└── index.html            # Redirects the GitHub Pages root to the demo
 ```
 
 ## Stack

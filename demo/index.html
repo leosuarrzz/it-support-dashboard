@@ -640,7 +640,7 @@ window.__avisos = { configurado: true, url: '#', puedePublicar: true, visto: 0, 
   let integ = { gmail: true, slack: true, jira: true, jiraBase: 'https://demo.atlassian.net', jiraEmail: 'usuario@empresa.com', jiraJql: '', slackCanales: 'soporte,it-interno,general', gmailQuerySoporte: 'in:inbox newer_than:30d (soporte OR ayuda)', inventarioExterno: false, allowedEmails: 'usuario@empresa.com' };
   const espera = (v, ms) => new Promise(r => setTimeout(() => r(JSON.parse(JSON.stringify(v))), ms || 250));
   window.MOCK_API = {
-    getBootstrap: () => espera({ usuario: 'usuario@empresa.com', nombre: 'leo', tickets, personas, integraciones: integ, urlTickets: '#', urlDatos: '#', generado: new Date().toISOString() }, 500),
+    getBootstrap: () => espera({ usuario: 'usuario@empresa.com', nombre: 'alex', tickets, personas, integraciones: integ, urlTickets: '#', urlDatos: '#', generado: new Date().toISOString() }, 500),
     getCierres: () => espera([]),
     crearTicket: t => { const id = Math.max(...tickets.filter(x => x.tab === '2026').map(x => +x.id)) + 1; return espera({ id, fila: id + 2, tab: '2026', fecha: new Date().toISOString().slice(0, 10) }); },
     actualizarTicket: () => espera(true),
