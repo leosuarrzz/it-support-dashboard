@@ -264,6 +264,10 @@ table.tb{width:100%;border-collapse:collapse;font-size:13.5px}
 .side .nav,.side .brand,.side .buscarbtn{position:relative;z-index:1}
 .side.pilled .nav.on{background:transparent;border-color:transparent;box-shadow:none}
 .sintr,.sintr *{transition:none!important}
+.iabar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 14px}.iabar .cap{margin:0}
+.spin.chico{width:13px;height:13px;border-width:2px;margin:0;display:inline-block;vertical-align:-2px}
+.f textarea.iacarga,.f input.iacarga{background-image:linear-gradient(90deg,transparent,var(--accent-soft),transparent);background-size:200% 100%;animation:sk 1.2s infinite}
+.f textarea.iahecho,.f input.iahecho{animation:brillo 2s ease-out}
 input[type=checkbox]{transition:transform .2s cubic-bezier(.34,1.56,.64,1)}input[type=checkbox]:active{transform:scale(.82)}
 .composer{position:sticky;bottom:-20px;background:var(--card);padding:14px 0 6px;margin-top:10px;border-top:1px solid var(--sep)}
 .composer textarea{width:100%;border:1px solid var(--sep);background:var(--card2);border-radius:12px;padding:10px 12px;min-height:70px;resize:vertical;outline:none}
@@ -678,7 +682,8 @@ window.__avisos = { configurado: true, url: '#', puedePublicar: true, visto: 0, 
     guardarEquipo: it => { if (it._fila) Object.assign(inv.items.find(x => x._fila === it._fila), it); else inv.items.push(Object.assign({ _fila: inv.items.length + 2, ID: 'EQ-' + String(inv.items.length + 1).padStart(4, '0') }, it)); return espera(inv); },
     guardarPersona: p => { if (p.fila) Object.assign(personas.find(x => x.fila === p.fila), p); else personas.push(Object.assign({ fila: personas.length + 2, alias: '', sector: '', empresa: 'ACME' }, p)); return espera(personas); },
     sembrarPersonas: () => { nombres.slice(18).forEach(n => { if (!personas.find(p => p.usuario === n)) personas.push({ fila: personas.length + 2, usuario: n, alias: '', sector: '', empresa: 'ACME', email: '', activo: 'sí' }); }); return espera(personas); },
-    guardarAjustes: a => { if (a.quitarSlack) integ.slack = false; if (a.slackToken) integ.slack = true; ['slackCanales', 'gmailQuerySoporte', 'allowedEmails'].forEach(k => { if (a[k] !== undefined) integ[k] = a[k]; }); return espera(integ); },
+    mejorarInstructivo: d => espera({ titulo: 'Outlook no abre: recrear el perfil de correo', problema: 'Outlook se queda en "Cargando perfil" y no abre.\n\nCausa: el perfil de correo local está dañado.', solucion: 'Cerrá Outlook por completo.\nAbrí Panel de control › Correo (Microsoft Outlook) › Mostrar perfiles.\nTocá Agregar y creá un perfil nuevo con la cuenta del usuario.\nMarcá "Usar siempre este perfil" y elegí el nuevo.\nAbrí Outlook y esperá a que termine de sincronizar.', verificacion: 'Outlook abre sin quedarse cargando y llegan mails nuevos.', notas: 'Si vuelve a pasar, revisá el espacio libre en disco y escalalo a Microsoft 365.', claves: 'outlook, perfil, correo', proveedor: 'gemini' }),
+    guardarAjustes: a => { if (a.iaKey) integ.ia = /^sk-ant-/.test(a.iaKey) ? 'claude' : 'gemini'; if (a.quitarIa) integ.ia = ''; if (a.quitarSlack) integ.slack = false; if (a.slackToken) integ.slack = true; ['slackCanales', 'gmailQuerySoporte', 'allowedEmails'].forEach(k => { if (a[k] !== undefined) integ[k] = a[k]; }); return espera(integ); },
   };
 
   const iso = d => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
@@ -854,6 +859,8 @@ const I = {
   key:'<circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M16 7l3 3M14 9l2 2"/>',
   book:'<path d="M5 4.5h10.5A3.5 3.5 0 0 1 19 8v12H8.5A3.5 3.5 0 0 1 5 16.5z"/><path d="M5 16.5A3.5 3.5 0 0 1 8.5 13H19M9 8h6"/>',
   folder:'<path d="M3.5 6.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+  spark:'<path d="M12 3.5l1.8 4.7 4.7 1.8-4.7 1.8L12 16.5l-1.8-4.7L5.5 10l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  undo:'<path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/>',
   lock:'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
   archive:'<rect x="3.5" y="4.5" width="17" height="4.5" rx="1.2"/><path d="M5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/>',
   trash:'<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
@@ -2667,14 +2674,17 @@ function abrirInstr(key, auto, sol) {
     ${auto ? '<div class="note" style="margin-bottom:14px">No encontré un instructivo que cubra este problema. Si lo guardás, la próxima vez que llegue algo parecido aparece como sugerencia.</div>' : ''}
     <div class="f"><label>Título</label><input id="in_t" value="${esc(tituloInstr(t.ticket))}"></div>
     <div class="f"><label>Problema</label><textarea id="in_p">${esc(t.ticket || '')}</textarea></div>
-    <div class="f"><label>Cómo lo resolviste (un paso por línea)</label><textarea id="in_s" style="min-height:130px">${esc(sol)}</textarea></div>
+    <div class="f"><label>Cómo lo resolviste (un paso por línea)</label><textarea id="in_s" style="min-height:130px" placeholder="Podés escribirlo por arriba y después tocar Mejorar con IA">${esc(sol)}</textarea></div>
+    <div class="iabar">${S.boot.integraciones.ia ? `<button class="btn sm" data-act="iaInstr">${ic('spark', 2)} Mejorar con IA</button><span class="cap">Redacta el instructivo completo a partir de lo que escribiste. Lo revisás antes de guardar.</span>` : `<span class="cap">${ic('spark', 2)} Para que la IA lo redacte prolijo, cargá la clave en <a href="#" data-go="ajustes" data-act="cerrar">Ajustes</a>.</span>`}</div>
+    <div class="f"><label>Cómo comprobar que quedó resuelto (opcional)</label><textarea id="in_v" style="min-height:60px"></textarea></div>
+    <div class="f"><label>Si vuelve a pasar (opcional)</label><textarea id="in_n" style="min-height:60px"></textarea></div>
     <div class="f"><label>Etiquetas</label><input id="in_e" value="${esc(et)}" placeholder="vpn, impresora, outlook…"></div>
     <div class="note">${ic('lock', 2).replace('<svg', '<svg width="13" height="13" style="vertical-align:-2px"')} No escribas contraseñas. Si aparece una, se guarda tapada.</div>
   </div>
   <div class="sf">${auto ? '<button class="btn" data-act="cerrar">Ahora no</button>' : ''}<button class="btn pri" data-act="guardarInstr" data-k="${esc(key)}">${ic('book', 2)} Guardar en Drive</button></div>`);
 }
 async function guardarInstr(btn) {
-  const d = { titulo: $('#in_t').value.trim(), problema: $('#in_p').value.trim(), solucion: $('#in_s').value.trim(), claves: $('#in_e').value.trim(), ticket: '' };
+  const d = { titulo: $('#in_t').value.trim(), problema: $('#in_p').value.trim(), solucion: $('#in_s').value.trim(), verificacion: $('#in_v').value.trim(), notas: $('#in_n').value.trim(), claves: $('#in_e').value.trim(), ticket: '' };
   if (!d.titulo || !d.solucion) return toast('Completá el título y cómo lo resolviste');
   const t = S.T.find(x => x.key === btn.dataset.k); if (t) d.ticket = [t.id, t.nombre, t.fecha].filter(Boolean).join(' · ');
   btn.disabled = true; btn.textContent = 'Guardando…';
@@ -2685,6 +2695,29 @@ async function guardarInstr(btn) {
     sheet(`<div class="sh"><h2>Instructivo guardado</h2><button class="btn ghost x" data-act="cerrar">${ic('close')}</button></div><div class="sb"><p style="margin:6px 0 12px">Quedó en Instructivos › Soluciones desde la app. La próxima vez que llegue un ticket parecido aparece en las sugerencias.</p></div><div class="sf"><a class="btn" href="${esc(r.carpetaUrl)}">${ic('folder', 2)} Ver carpeta</a><a class="btn pri" href="${esc(r.url)}">${ic('ext')} Abrir documento</a></div>`);
     toast('Instructivo guardado en Drive');
   } catch (e) { btn.disabled = false; btn.textContent = 'Guardar en Drive'; falla(e); }
+}
+/* La IA reescribe el instructivo a partir de las notas rápidas; el resultado queda en el formulario para revisarlo. */
+async function iaInstr(btn) {
+  const d = { titulo: $('#in_t').value.trim(), problema: $('#in_p').value.trim(), solucion: $('#in_s').value.trim(), claves: $('#in_e').value.trim() };
+  if (d.solucion.length < 8) { $('#in_s').focus(); return toast('Escribí primero, aunque sea por arriba, cómo lo resolviste'); }
+  const campos = ['#in_t', '#in_p', '#in_s', '#in_v', '#in_n', '#in_e'].map(s => $(s));
+  const antes = campos.map(c => c.value);
+  btn.disabled = true; btn.innerHTML = '<span class="spin chico"></span> Redactando…'; campos.forEach(c => c.classList.add('iacarga'));
+  try {
+    const r = await api('mejorarInstructivo', d);
+    if (!$('#in_t')) return;
+    const pon = (s, v) => { if (v) { const c = $(s); c.value = v; c.classList.remove('iacarga'); c.classList.add('iahecho'); } };
+    pon('#in_t', r.titulo); pon('#in_p', r.problema); pon('#in_s', r.solucion); pon('#in_v', r.verificacion); pon('#in_n', r.notas); pon('#in_e', r.claves);
+    S.iaAntes = antes;
+    btn.outerHTML = `<button class="btn sm" data-act="iaDeshacer">${ic('undo', 2)} Volver a mis notas</button>`;
+    toast('Listo. Revisalo y corregí lo que haga falta antes de guardar');
+  } catch (e) { btn.disabled = false; btn.innerHTML = `${ic('spark', 2)} Mejorar con IA`; falla(e); }
+  finally { campos.forEach(c => c.classList.remove('iacarga')); }
+}
+function iaDeshacer(btn) {
+  const A = S.iaAntes; if (!A) return;
+  ['#in_t', '#in_p', '#in_s', '#in_v', '#in_n', '#in_e'].forEach((s, i) => { const c = $(s); if (c) { c.value = A[i]; c.classList.remove('iahecho'); } });
+  btn.outerHTML = `<button class="btn sm" data-act="iaInstr">${ic('spark', 2)} Mejorar con IA</button>`;
 }
 function vInstructivos() {
   const sub = 'Guía de IT, carpetas de Instructivos y soluciones guardadas desde los tickets';
@@ -3015,6 +3048,7 @@ function vAjustes() {
     ${card('#4a154b', 'S', 'Slack', g.slack, 'Token de usuario (xoxp-) de una app interna con permisos de lectura y chat:write. Se guarda en el servidor y nunca vuelve al navegador.', `<div class="f"><label>${g.slack ? 'Reemplazar token' : 'User OAuth Token'}</label><input id="aj_st" type="password" autocomplete="off" placeholder="xoxp-…"></div><div class="f"><label>Canales de soporte (separados por coma)</label><input id="aj_sc" value="${esc(g.slackCanales)}"></div>${g.slack ? '<button class="btn sm danger" data-act="quitarSlack">Desconectar Slack</button>' : ''}`)}
     ${card('#1868db', 'J', 'Jira', g.jira, 'Jira Cloud con tu mail y un token de API personal (id.atlassian.com → Seguridad → Tokens de API). Lee los tickets de todos los espacios y te deja trabajarlos con tu usuario.', `<div class="f"><label>URL de Jira</label><input id="aj_jb" value="${esc(g.jiraBase || '')}" placeholder="https:\/\/tuempresa.atlassian.net"></div><div class="f2"><div class="f"><label>Mail de Atlassian</label><input id="aj_je" value="${esc(g.jiraEmail || '')}"></div><div class="f"><label>${g.jira ? 'Reemplazar token' : 'Token de API'}</label><input id="aj_jt" type="password" autocomplete="off"></div></div><div class="f"><label>Filtro extra (opcional)</label><input id="aj_jq" value="${esc(g.jiraJql || '')}" placeholder="Vacío = todos los espacios. Ej.: project in (SOP, SEG)"><div class="cap">La app ya muestra todos los espacios. Usalo solo si querés dejar algunos afuera.</div></div>${g.jira ? '<button class="btn sm danger" data-act="quitarJira">Desconectar Jira</button>' : ''}`)}
     ${card('#34a853', 'I', 'Inventario', true, g.inventarioExterno ? 'Leyendo tu planilla del Drive.' : 'Usando la pestaña "Inventario" de la planilla de datos de la app.', `<div class="f"><label>Link de tu planilla de inventario (opcional)</label><input id="aj_inv" placeholder="https:\/\/docs.google.com/spreadsheets/d/…"></div><div class="f"><label>Nombre de la pestaña (vacío = la primera)</label><input id="aj_invt"></div>${S.boot.urlDatos ? `<a href="${esc(S.boot.urlDatos)}">${ic('ext').replace('<svg', '<svg width="13" height="13" style="vertical-align:-2px"')} Abrir planilla de datos de la app</a>` : ''}`)}
+    ${card('#1a73e8', ic('spark', 2).replace('<svg', '<svg width="20" height="20"'), 'IA para instructivos', !!g.ia, `Redacta los instructivos a partir de tus notas rápidas. Pegá una clave de Gemini (aistudio.google.com/apikey, empieza con AIza) o de Claude (empieza con sk-ant-). Se guarda en el servidor y nunca vuelve al navegador.${g.ia ? ' Usando ' + (g.ia === 'claude' ? 'Claude' : 'Gemini') + '.' : ''}`, `<div class="f"><label>${g.ia ? 'Reemplazar clave' : 'Clave de API'}</label><input id="aj_ia" type="password" autocomplete="off" placeholder="AIza…"></div>${g.ia ? '<button class="btn sm" data-act="quitarIa">Quitar clave</button>' : ''}`)}
     ${card('#1d1d1f', ic('lock', 2).replace('<svg', '<svg width="20" height="20"'), 'Acceso', true, 'Solo estos mails pueden abrir la app, además del control de Google.', `<div class="f"><label>Mails permitidos (separados por coma)</label><input id="aj_em" value="${esc(g.allowedEmails)}"></div>`)}
   </div><div style="margin-top:16px;display:flex;justify-content:flex-end"><button class="btn pri" data-act="guardarAj">Guardar ajustes</button></div>`;
 }
@@ -3024,6 +3058,7 @@ async function guardarAj(extra) {
   if ($('#aj_fi')) { a.firmaTexto = $('#aj_fi').value.trim(); S.firma = undefined; }
   a.jiraBase = $('#aj_jb').value.trim(); a.jiraEmail = $('#aj_je').value.trim(); a.jiraJql = $('#aj_jq').value.trim();
   const jt = $('#aj_jt').value.trim(); if (jt) a.jiraToken = jt;
+  const ik = $('#aj_ia') && $('#aj_ia').value.trim(); if (ik) a.iaKey = ik;
   const inv = $('#aj_inv').value.trim(); if (inv) { a.inventario = inv; a.inventarioTab = $('#aj_invt').value.trim(); }
   try { S.boot.integraciones = await api('guardarAjustes', a); if (a.slackToken || a.quitarSlack) S.msg.slack = null; S.jira = null; if (inv) S.inv = null; render(); toast('Ajustes guardados'); } catch (e) { falla(e); }
 }
@@ -3117,6 +3152,9 @@ document.addEventListener('click', async e => {
   }
   if (a === 'instr') return abrirInstr(el.dataset.k, false, ($('#tsol') && $('#tsol').value.trim()) || '');
   if (a === 'guardarInstr') return guardarInstr(el);
+  if (a === 'iaInstr') return iaInstr(el);
+  if (a === 'iaDeshacer') return iaDeshacer(el);
+  if (a === 'quitarIa') return guardarAj({ quitarIa: true });
   if (a === 'recargarInstr') { cargarInstr(true); return render(); }
   if (a === 'reabrir') return cambiarTicket(el.dataset.k, { estado: 'pending' }, 'Ticket reabierto');
   if (a === 'guardarSol') return cambiarTicket(el.dataset.k, { solucion: $('#tsol').value.trim() }, 'Solución guardada');

@@ -159,6 +159,7 @@ function estadoIntegraciones_() {
     gmailQuerySoporte: p.getProperty('GMAIL_QUERY_SOPORTE') || CONFIG.GMAIL_QUERY_SOPORTE_DEFAULT,
     inventarioExterno: !!p.getProperty('INVENTORY_SHEET_ID'),
     allowedEmails: p.getProperty('ALLOWED_EMAILS') || Session.getEffectiveUser().getEmail(),
+    ia: iaProveedor_(p.getProperty('IA_KEY')),
   };
 }
 
@@ -685,9 +686,12 @@ function guardarInstructivo(d) {
   var b = doc.getBody();
   b.appendParagraph(tituloDoc).setHeading(DocumentApp.ParagraphHeading.HEADING1);
   b.appendParagraph('Problema').setHeading(DocumentApp.ParagraphHeading.HEADING2);
-  b.appendParagraph(prob || '—');
+  (prob || '—').split(/\n+/).forEach(function (l) { if (l.trim()) b.appendParagraph(l.trim()); });
   b.appendParagraph('Cómo se resolvió').setHeading(DocumentApp.ParagraphHeading.HEADING2);
-  solM.split(/\n+/).forEach(function (l) { if (l.trim()) b.appendListItem(l.trim()).setGlyphType(DocumentApp.GlyphType.NUMBER); });
+  solM.split(/\n+/).forEach(function (l) { if (l.trim()) b.appendListItem(l.trim().replace(/^\d+[.)]\s*/, '')).setGlyphType(DocumentApp.GlyphType.NUMBER); });
+  var verif = enmascarar_(String(d.verificacion || '').trim()), notas = enmascarar_(String(d.notas || '').trim());
+  if (verif) { b.appendParagraph('Cómo comprobar que quedó resuelto').setHeading(DocumentApp.ParagraphHeading.HEADING2); verif.split(/\n+/).forEach(function (l) { if (l.trim()) b.appendParagraph(l.trim()); }); }
+  if (notas) { b.appendParagraph('Si vuelve a pasar').setHeading(DocumentApp.ParagraphHeading.HEADING2); notas.split(/\n+/).forEach(function (l) { if (l.trim()) b.appendParagraph(l.trim()); }); }
   b.appendParagraph('Datos').setHeading(DocumentApp.ParagraphHeading.HEADING2);
   b.appendParagraph('Ticket: ' + (d.ticket || '—') + '\nFecha: ' + Utilities.formatDate(new Date(), 'America/Montevideo', 'dd/MM/yyyy') + '\nEtiquetas: ' + (claves || '—') + '\nGuardado desde el dashboard de Soporte IT.');
   var p0 = b.getParagraphs()[0]; if (p0 && !p0.getText()) p0.removeFromParent();
@@ -696,6 +700,120 @@ function guardarInstructivo(d) {
   guardarRegistro('Instructivos', { 'Título': tituloDoc, Problema: prob, 'Solución': solM, Etiquetas: claves, Ticket: String(d.ticket || ''), Documento: file.getUrl(), Fecha: iso_(new Date()).slice(0, 10) });
   historial_('Instructivos', 'crear documento', tituloDoc, file.getUrl());
   return { url: file.getUrl(), carpetaUrl: dest.getUrl(), soluciones: leerColeccion_('Instructivos') };
+}
+
+// ───────────────────────── IA para instructivos ─────────────────────────
+
+/* La clave vive en Script Properties (IA_KEY) y nunca vuelve al navegador. El proveedor sale del formato de la clave. */
+function iaProveedor_(k) { k = String(k || '').trim(); return /^sk-ant-/.test(k) ? 'claude' : /^AIza/.test(k) ? 'gemini' : ''; }
+
+var IA_ESQUEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['titulo', 'sintomas', 'causa', 'pasos', 'verificacion', 'siVuelve', 'etiquetas'],
+  properties: {
+    titulo: { type: 'string' }, sintomas: { type: 'string' }, causa: { type: 'string' },
+    pasos: { type: 'array', items: { type: 'string' } },
+    verificacion: { type: 'string' }, siVuelve: { type: 'string' },
+    etiquetas: { type: 'array', items: { type: 'string' } },
+  },
+};
+
+var IA_SISTEMA = [
+  'Sos un técnico de soporte IT con experiencia que escribe la base de conocimiento interna del equipo de IT de una empresa financiera en Uruguay.',
+  'Te paso el texto de un ticket y las notas rápidas que dejó el técnico al resolverlo. Convertilo en un instructivo claro que otro técnico pueda seguir solo, sin haber visto el caso.',
+  '',
+  'Cómo escribirlo:',
+  '- Español rioplatense, tono profesional y directo (vos, no tú). Frases cortas.',
+  '- titulo: qué se resuelve, en menos de 70 caracteres, empezando por el síntoma o la tarea (por ejemplo "Outlook no abre: recrear el perfil de correo").',
+  '- sintomas: qué ve el usuario, en una o dos oraciones. causa: por qué pasa, en una oración; si las notas no lo dicen y no es obvio, dejá el campo vacío.',
+  '- pasos: un paso por elemento, en orden, cada uno con una sola acción concreta. Nombrá los menús, botones y opciones tal como aparecen en Windows, Outlook, Google Workspace u otra herramienta conocida. No numeres los pasos, la numeración la pone el documento.',
+  '- verificacion: cómo comprobar que quedó resuelto. siVuelve: qué revisar o a quién escalar si el problema vuelve; vacío si no hay nada útil para decir.',
+  '- etiquetas: de 2 a 5 palabras clave en minúscula (por ejemplo outlook, vpn, impresora).',
+  '',
+  'Reglas:',
+  '- Basate en las notas del técnico. Podés completar los pasos estándar que cualquier técnico haría en ese procedimiento (dónde está una opción, reiniciar la aplicación, cerrar sesión), pero no inventes nombres de servidores, rutas de red, direcciones IP, usuarios, licencias ni datos internos que no estén en el texto.',
+  '- Nunca escribas contraseñas, códigos ni claves, aunque aparezcan en el texto: poné "la contraseña correspondiente".',
+  '- No incluyas nombres de personas ni de clientes; hablá de "el usuario".',
+].join('\n');
+
+/** Redacta un instructivo prolijo a partir de las notas rápidas. No guarda nada: devuelve el texto para que lo revises en el formulario. */
+function mejorarInstructivo(d) {
+  guard_();
+  d = d || {};
+  var key = props_().getProperty('IA_KEY'), prov = iaProveedor_(key);
+  if (!prov) throw new Error('Falta la clave de IA. Cargala en Ajustes › IA para instructivos.');
+  var notas = String(d.solucion || '').trim();
+  if (notas.length < 8) throw new Error('Escribí primero, aunque sea por arriba, cómo lo resolviste.');
+  var texto = [
+    'Título provisorio: ' + enmascarar_(String(d.titulo || '').trim() || '—'),
+    'Texto del ticket o problema: ' + enmascarar_(String(d.problema || '').trim() || '—'),
+    'Notas del técnico sobre cómo lo resolvió: ' + enmascarar_(notas),
+    'Etiquetas sugeridas: ' + (String(d.claves || '').trim() || '—'),
+  ].join('\n\n').slice(0, 12000);
+  var r = prov === 'claude' ? iaClaude_(key, texto) : iaGemini_(key, texto);
+  var limpio = function (s) { return enmascarar_(String(s || '').trim()); };
+  return {
+    titulo: limpio(r.titulo).slice(0, 120),
+    problema: [limpio(r.sintomas), r.causa ? 'Causa: ' + limpio(r.causa) : ''].filter(String).join('\n\n'),
+    solucion: (r.pasos || []).map(limpio).filter(String).join('\n'),
+    verificacion: limpio(r.verificacion),
+    notas: limpio(r.siVuelve),
+    claves: (r.etiquetas || []).map(function (e) { return String(e).toLowerCase().trim(); }).filter(String).slice(0, 6).join(', '),
+    proveedor: prov,
+  };
+}
+
+function iaClaude_(key, texto) {
+  var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01' },
+    payload: JSON.stringify({
+      model: props_().getProperty('IA_MODELO') || 'claude-opus-5-5',
+      max_tokens: 16000,
+      fallbacks: 'default',
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: IA_ESQUEMA } },
+      system: IA_SISTEMA,
+      messages: [{ role: 'user', content: texto }],
+    }),
+  });
+  var code = res.getResponseCode(), j = {};
+  try { j = JSON.parse(res.getContentText()); } catch (e) {}
+  if (code !== 200) throw new Error(iaError_(code, j.error && j.error.message));
+  if (j.stop_reason === 'refusal') throw new Error('La IA no quiso redactar este instructivo. Probá reformulando las notas.');
+  if (j.stop_reason === 'max_tokens') throw new Error('La respuesta de la IA quedó cortada. Probá con notas más cortas.');
+  var t = (j.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('');
+  try { return JSON.parse(t); } catch (e) { throw new Error('La IA devolvió algo que no pude leer. Probá de nuevo.'); }
+}
+
+function iaGemini_(key, texto) {
+  var props = {}; Object.keys(IA_ESQUEMA.properties).forEach(function (k) { props[k] = IA_ESQUEMA.properties[k]; });
+  var modelo = props_().getProperty('IA_MODELO') || 'gemini-flash-latest';
+  var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelo) + ':generateContent', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-goog-api-key': key },
+    payload: JSON.stringify({
+      systemInstruction: { parts: [{ text: IA_SISTEMA }] },
+      contents: [{ role: 'user', parts: [{ text: texto }] }],
+      generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', required: IA_ESQUEMA.required, properties: {
+        titulo: { type: 'STRING' }, sintomas: { type: 'STRING' }, causa: { type: 'STRING' }, pasos: { type: 'ARRAY', items: { type: 'STRING' } },
+        verificacion: { type: 'STRING' }, siVuelve: { type: 'STRING' }, etiquetas: { type: 'ARRAY', items: { type: 'STRING' } } } } },
+    }),
+  });
+  var code = res.getResponseCode(), j = {};
+  try { j = JSON.parse(res.getContentText()); } catch (e) {}
+  if (code !== 200) throw new Error(iaError_(code, j.error && j.error.message));
+  var c = (j.candidates || [])[0];
+  if (!c || !c.content) throw new Error('La IA no devolvió respuesta' + (j.promptFeedback && j.promptFeedback.blockReason ? ' (bloqueada: ' + j.promptFeedback.blockReason + ')' : '') + '. Probá reformulando las notas.');
+  var t = (c.content.parts || []).map(function (p) { return p.text || ''; }).join('');
+  try { return JSON.parse(t); } catch (e) { throw new Error('La IA devolvió algo que no pude leer. Probá de nuevo.'); }
+}
+
+function iaError_(code, msg) {
+  console.warn('IA ' + code + ': ' + msg);
+  if (code === 401 || code === 403) return 'La clave de IA no es válida o no tiene permiso. Revisala en Ajustes.';
+  if (code === 429) return 'La IA llegó al límite de uso por ahora. Probá en un rato.';
+  if (code === 400 && /credit|billing|balance/i.test(msg || '')) return 'La cuenta de IA no tiene saldo.';
+  return 'La IA respondió con un error (' + code + '). Probá de nuevo en un rato.';
 }
 
 // ───────────────────────── Gmail ─────────────────────────
@@ -2226,6 +2344,11 @@ function guardarAjustes(a) {
   if (a.jiraToken) p.setProperty('JIRA_TOKEN', String(a.jiraToken).trim());
   if (a.jiraJql !== undefined) a.jiraJql ? p.setProperty('JIRA_JQL', a.jiraJql) : p.deleteProperty('JIRA_JQL');
   if (a.quitarJira) p.deleteProperty('JIRA_TOKEN');
+  if (a.iaKey) {
+    if (!iaProveedor_(a.iaKey)) throw new Error('No reconozco esa clave: la de Claude empieza con sk-ant- y la de Gemini con AIza.');
+    p.setProperty('IA_KEY', String(a.iaKey).trim());
+  }
+  if (a.quitarIa) p.deleteProperty('IA_KEY');
   if (a.jiraToken || a.jiraJql !== undefined || a.quitarJira || a.jiraBase !== undefined || a.jiraEmail !== undefined) { jiraLimpiarCache_(); CacheService.getUserCache().remove('jira_yo'); }
   if (a.slackCanales !== undefined) p.setProperty('SLACK_CANALES', a.slackCanales);
   if (a.gmailQuerySoporte !== undefined) p.setProperty('GMAIL_QUERY_SOPORTE', a.gmailQuerySoporte);
@@ -2241,7 +2364,7 @@ function guardarAjustes(a) {
     a.firmaTexto ? p.setProperty('FIRMA_HTML', escHtml_(a.firmaTexto).replace(/\n/g, '<br>')) : p.deleteProperty('FIRMA_HTML');
     CacheService.getUserCache().remove('firma_html');
   }
-  historial_('Ajustes', 'editar', '', Object.keys(a).filter(function (k) { return k !== 'slackToken' && k !== 'jiraToken'; }).join(', ') + (a.slackToken ? ', slackToken (oculto)' : '') + (a.jiraToken ? ', jiraToken (oculto)' : ''));
+  historial_('Ajustes', 'editar', '', Object.keys(a).filter(function (k) { return k !== 'slackToken' && k !== 'jiraToken' && k !== 'iaKey'; }).join(', ') + (a.slackToken ? ', slackToken (oculto)' : '') + (a.jiraToken ? ', jiraToken (oculto)' : '') + (a.iaKey ? ', iaKey (oculta)' : ''));
   return estadoIntegraciones_();
 }
 
