@@ -787,8 +787,27 @@ function iaClaude_(key, texto) {
 
 function iaGemini_(key, texto) {
   var props = {}; Object.keys(IA_ESQUEMA.properties).forEach(function (k) { props[k] = IA_ESQUEMA.properties[k]; });
-  var modelo = props_().getProperty('IA_MODELO') || 'gemini-flash-latest';
-  var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelo) + ':generateContent', {
+  // Gemini gratis a veces responde 503 ("high demand"): se reintenta y, si sigue, se prueba con otro modelo.
+  var modelos = [props_().getProperty('IA_MODELO') || 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash']
+    .filter(function (m, i, a) { return a.indexOf(m) === i; });
+  var res, code, j;
+  for (var n = 0; n < modelos.length * 2; n++) {
+    res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelos[Math.floor(n / 2)]) + ':generateContent', iaGeminiPedido_(key, texto));
+    code = res.getResponseCode(); j = {};
+    try { j = JSON.parse(res.getContentText()); } catch (e) {}
+    if (code === 200 || code === 401 || code === 403 || code === 400) break;
+    console.warn('IA ' + modelos[Math.floor(n / 2)] + ' ' + code + ', reintento');
+    if (code === 404) n++;
+    Utilities.sleep(1500);
+  }
+  if (code !== 200) throw new Error(iaError_(code, j.error && j.error.message));
+  var c = (j.candidates || [])[0];
+  if (!c || !c.content) throw new Error('La IA no devolvió respuesta' + (j.promptFeedback && j.promptFeedback.blockReason ? ' (bloqueada: ' + j.promptFeedback.blockReason + ')' : '') + '. Probá reformulando las notas.');
+  var t = (c.content.parts || []).map(function (p) { return p.text || ''; }).join('');
+  try { return JSON.parse(t); } catch (e) { throw new Error('La IA devolvió algo que no pude leer. Probá de nuevo.'); }
+}
+function iaGeminiPedido_(key, texto) {
+  return {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-goog-api-key': key },
     payload: JSON.stringify({
@@ -798,19 +817,13 @@ function iaGemini_(key, texto) {
         titulo: { type: 'STRING' }, sintomas: { type: 'STRING' }, causa: { type: 'STRING' }, pasos: { type: 'ARRAY', items: { type: 'STRING' } },
         verificacion: { type: 'STRING' }, siVuelve: { type: 'STRING' }, etiquetas: { type: 'ARRAY', items: { type: 'STRING' } } } } },
     }),
-  });
-  var code = res.getResponseCode(), j = {};
-  try { j = JSON.parse(res.getContentText()); } catch (e) {}
-  if (code !== 200) throw new Error(iaError_(code, j.error && j.error.message));
-  var c = (j.candidates || [])[0];
-  if (!c || !c.content) throw new Error('La IA no devolvió respuesta' + (j.promptFeedback && j.promptFeedback.blockReason ? ' (bloqueada: ' + j.promptFeedback.blockReason + ')' : '') + '. Probá reformulando las notas.');
-  var t = (c.content.parts || []).map(function (p) { return p.text || ''; }).join('');
-  try { return JSON.parse(t); } catch (e) { throw new Error('La IA devolvió algo que no pude leer. Probá de nuevo.'); }
+  };
 }
 
 function iaError_(code, msg) {
   console.warn('IA ' + code + ': ' + msg);
   if (code === 401 || code === 403) return 'La clave de IA no es válida o no tiene permiso. Revisala en Ajustes.';
+  if (code === 503 || code === 500) return 'La IA gratuita está saturada en este momento (lo probé con 3 modelos). Probá de nuevo en unos minutos.';
   if (code === 429) return 'La IA llegó al límite de uso por ahora. Probá en un rato.';
   if (code === 400 && /credit|billing|balance/i.test(msg || '')) return 'La cuenta de IA no tiene saldo.';
   return 'La IA respondió con un error (' + code + '). Probá de nuevo en un rato.';
