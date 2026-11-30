@@ -705,7 +705,7 @@ function guardarInstructivo(d) {
 // ───────────────────────── IA para instructivos ─────────────────────────
 
 /* La clave vive en Script Properties (IA_KEY) y nunca vuelve al navegador. El proveedor sale del formato de la clave. */
-function iaProveedor_(k) { k = String(k || '').trim(); return /^sk-ant-/.test(k) ? 'claude' : /^AIza/.test(k) ? 'gemini' : ''; }
+function iaProveedor_(k) { k = String(k || '').trim(); return /^sk-ant-/.test(k) ? 'claude' : /^(AIza|AQ\.)/.test(k) ? 'gemini' : ''; }
 
 var IA_ESQUEMA = {
   type: 'object', additionalProperties: false,
@@ -2345,7 +2345,7 @@ function guardarAjustes(a) {
   if (a.jiraJql !== undefined) a.jiraJql ? p.setProperty('JIRA_JQL', a.jiraJql) : p.deleteProperty('JIRA_JQL');
   if (a.quitarJira) p.deleteProperty('JIRA_TOKEN');
   if (a.iaKey) {
-    if (!iaProveedor_(a.iaKey)) throw new Error('No reconozco esa clave: la de Claude empieza con sk-ant- y la de Gemini con AIza.');
+    if (!iaProveedor_(a.iaKey)) throw new Error('No reconozco esa clave: la de Claude empieza con sk-ant- y la de Gemini con AIza o AQ.');
     p.setProperty('IA_KEY', String(a.iaKey).trim());
   }
   if (a.quitarIa) p.deleteProperty('IA_KEY');
