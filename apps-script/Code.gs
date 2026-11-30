@@ -2,7 +2,7 @@
  * Soporte IT · ACME — backend (Google Apps Script)
  *
  * Qué hace:
- *  - Lee y escribe los tickets de "Tareas realizadas".
+ *  - Lee y escribe los tickets de "ACME/ACME2 - Tareas realizadas".
  *  - Muestra y responde Gmail de la cuenta que despliega la app.
  *  - Muestra Slack y envía mensajes con un token de usuario guardado en Script Properties.
  *  - Muestra y comenta issues de Jira Cloud (API oficial, token personal).
@@ -733,7 +733,10 @@ var IA_SISTEMA = [
   'Reglas:',
   '- Basate en las notas del técnico. Podés completar los pasos estándar que cualquier técnico haría en ese procedimiento (dónde está una opción, reiniciar la aplicación, cerrar sesión), pero no inventes nombres de servidores, rutas de red, direcciones IP, usuarios, licencias ni datos internos que no estén en el texto.',
   '- Nunca escribas contraseñas, códigos ni claves, aunque aparezcan en el texto: poné "la contraseña correspondiente".',
-  '- No incluyas nombres de personas ni de clientes; hablá de "el usuario".',
+  '- No incluyas nombres de personas; hablá de "el usuario".',
+  '- Lo concreto que escribió el técnico es lo más valioso del instructivo: no lo generalices ni lo saques. Mantené tal cual las herramientas (por ejemplo ScreenConnect), las convenciones de nombres (por ejemplo UY___ o ACME2___), los nombres de equipos y las empresas del grupo (ACME, ACME2, ACME SUR).',
+  '- Si las notas dicen que algo cambia según la empresa o el caso, escribilo explícito en el paso (por ejemplo: "En ACME usá UY___; en ACME2 usá ACME2___").',
+  '- Antes de responder, revisá que cada dato concreto de las notas aparezca en el instructivo.',
 ].join('\n');
 
 /** Redacta un instructivo prolijo a partir de las notas rápidas. No guarda nada: devuelve el texto para que lo revises en el formulario. */
