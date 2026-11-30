@@ -285,7 +285,7 @@ input[type=checkbox]{transition:transform .2s cubic-bezier(.34,1.56,.64,1)}input
   --glass-brd:rgba(255,255,255,.75); --glass-hi:inset 0 1px 0 rgba(255,255,255,.9), inset 0 0 0 .5px rgba(255,255,255,.4);
   --glass-sh:0 1px 2px rgba(30,40,90,.04), 0 10px 40px rgba(30,40,90,.08);
   --blur:blur(30px) saturate(190%);
-  --card:var(--glass); --card2:rgba(255,255,255,.6); --surface-chart:#f4f6fb;
+  --card:var(--glass); --card2:rgba(255,255,255,.6); --surface-chart:#f4f6fb; --th-bg:#f8f9fc;
   --bg:#eef1f8; --sep:rgba(20,30,70,.08); --fill:rgba(118,118,140,.12); --fill2:rgba(118,118,140,.07);
 }
 @media (prefers-color-scheme: dark){
@@ -293,14 +293,14 @@ input[type=checkbox]{transition:transform .2s cubic-bezier(.34,1.56,.64,1)}input
     --glass:rgba(38,38,46,.55); --glass-strong:rgba(44,44,54,.86); --glass-soft:rgba(40,40,50,.35);
     --glass-brd:rgba(255,255,255,.09); --glass-hi:inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 0 .5px rgba(255,255,255,.05);
     --glass-sh:0 10px 40px rgba(0,0,0,.35);
-    --card:var(--glass); --card2:rgba(20,20,26,.6); --surface-chart:#23232b; --bg:#07080c; --sep:rgba(255,255,255,.08);
+    --card:var(--glass); --card2:rgba(20,20,26,.6); --surface-chart:#23232b; --th-bg:#18191f; --bg:#07080c; --sep:rgba(255,255,255,.08);
   }
 }
 :root[data-theme="dark"]{
   --glass:rgba(38,38,46,.55); --glass-strong:rgba(44,44,54,.86); --glass-soft:rgba(40,40,50,.35);
   --glass-brd:rgba(255,255,255,.09); --glass-hi:inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 0 .5px rgba(255,255,255,.05);
   --glass-sh:0 10px 40px rgba(0,0,0,.35);
-  --card:var(--glass); --card2:rgba(20,20,26,.6); --surface-chart:#23232b; --bg:#07080c; --sep:rgba(255,255,255,.08);
+  --card:var(--glass); --card2:rgba(20,20,26,.6); --surface-chart:#23232b; --th-bg:#18191f; --bg:#07080c; --sep:rgba(255,255,255,.08);
 }
 body{background:var(--bg)}
 body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;filter:blur(60px);
@@ -357,7 +357,7 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 .chip.ok,.chip.pend,.chip.crit,.chip.acc{border-color:transparent}
 .row{border-radius:14px}
 .row:hover{background:var(--glass-soft)}
-.tb th{background:transparent;backdrop-filter:none}
+.tb th{background:var(--th-bg);border-bottom:0;box-shadow:inset 0 -1px 0 var(--sep);z-index:2}
 .tb tr.click:hover td{background:var(--glass-soft)}
 .hb .it .bar{background:var(--fill)}
 .f input,.f textarea,.f select,.composer textarea{background:var(--card2);border:1px solid var(--glass-brd);border-radius:12px;box-shadow:inset 0 1px 2px rgba(30,40,90,.05)}
