@@ -263,6 +263,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13.5px}
 .navpill{position:absolute;left:0;top:0;border-radius:14px;background:var(--glass-strong);border:1px solid var(--glass-brd);box-shadow:0 4px 18px rgba(30,40,90,.10),var(--glass-hi);pointer-events:none;z-index:0;transition:transform .45s cubic-bezier(.32,.72,0,1),width .45s,height .45s}
 .side .nav,.side .brand,.side .buscarbtn{position:relative;z-index:1}
 .side.pilled .nav.on{background:transparent;border-color:transparent;box-shadow:none}
+.sintr,.sintr *{transition:none!important}
 input[type=checkbox]{transition:transform .2s cubic-bezier(.34,1.56,.64,1)}input[type=checkbox]:active{transform:scale(.82)}
 .composer{position:sticky;bottom:-20px;background:var(--card);padding:14px 0 6px;margin-top:10px;border-top:1px solid var(--sep)}
 .composer textarea{width:100%;border:1px solid var(--sep);background:var(--card2);border-radius:12px;padding:10px 12px;min-height:70px;resize:vertical;outline:none}
@@ -984,10 +985,12 @@ function navPill() {
   const p = document.createElement('span'); p.className = 'navpill'; side.prepend(p);
   const to = [on.offsetLeft, on.offsetTop, on.offsetWidth, on.offsetHeight], de = navPill.ult;
   const pon = v => { p.style.transform = 'translate(' + v[0] + 'px,' + v[1] + 'px)'; p.style.width = v[2] + 'px'; p.style.height = v[3] + 'px'; };
-  if (de && de.join() !== to.join()) { p.style.transition = 'none'; pon(de); void p.offsetWidth; p.style.transition = ''; }
-  pon(to); navPill.ult = to; side.classList.add('pilled');
+  if (de && de.join() !== to.join()) { sinTrans(side, () => { pon(de); side.classList.add('pilled'); }); pon(to); }
+  else sinTrans(side, () => { pon(to); side.classList.add('pilled'); });
+  navPill.ult = to;
 }
-function go(v) { if (S.view !== v) contarNums.ya = {}; S.view = v; renderNav(); render(true); window.scrollTo(0, 0); if (v === 'mensajes' && S.msg.gmail && Date.now() - (S.msg.gmailT || 0) > 60000) refrescoMail(); }
+/* Volver a tocar la sección en la que ya estás no repite la animación: solo sube al principio. */
+function go(v) { const igual = S.view === v; if (!igual) contarNums.ya = {}; S.view = v; renderNav(); render(!igual); window.scrollTo({ top: 0, behavior: igual ? 'smooth' : 'auto' }); if (v === 'mensajes' && S.msg.gmail && Date.now() - (S.msg.gmailT || 0) > 60000) refrescoMail(); }
 function render(anim) {
   const m = $('#main');
   const f = { inicio: vInicio, avisos: vAvisos, calendario: vCalendario, tickets: vTickets, mensajes: vMensajes, stats: vStats, inventario: vInventario, prestamos: vPrestamos, vencimientos: vVencimientos, licencias: vLicencias, instructivos: vInstructivos, jsm: vJsm, altas: vAltas, proveedores: vProveedores, personas: vPersonas, ajustes: vAjustes }[S.view];
@@ -1005,6 +1008,8 @@ function render(anim) {
 }
 /* Animaciones: la "pastilla" de los selectores se desliza de una opción a otra, y los números grandes cuentan hacia arriba la primera vez que aparecen. */
 const PILL = {};
+/* Aplica cambios sin transición (para que la pastilla no se deslice sola cada vez que la pantalla se refresca). */
+function sinTrans(el, fn) { el.classList.add('sintr'); fn(); void el.offsetWidth; el.classList.remove('sintr'); }
 function pills(root) {
   (root || document).querySelectorAll('.seg').forEach(sg => {
     const on = sg.querySelector(':scope>button.on'); let p = sg.querySelector(':scope>.segpill');
@@ -1012,8 +1017,10 @@ function pills(root) {
     if (!p) { p = document.createElement('span'); p.className = 'segpill'; sg.prepend(p); }
     const k = sg.dataset.seg || '', to = [on.offsetLeft, on.offsetTop, on.offsetWidth, on.offsetHeight], de = PILL[k];
     const pon = v => { p.style.transform = 'translate(' + v[0] + 'px,' + v[1] + 'px)'; p.style.width = v[2] + 'px'; p.style.height = v[3] + 'px'; };
-    if (de && de.join() !== to.join() && !p.dataset.ok) { p.style.transition = 'none'; pon(de); void p.offsetWidth; p.style.transition = ''; }
-    pon(to); p.dataset.ok = '1'; if (k) PILL[k] = to; sg.classList.add('pilled');
+    if (de && de.join() !== to.join() && !p.dataset.ok) { sinTrans(sg, () => { pon(de); sg.classList.add('pilled'); }); pon(to); }
+    else if (!p.dataset.ok) sinTrans(sg, () => { pon(to); sg.classList.add('pilled'); });
+    else pon(to);
+    p.dataset.ok = '1'; if (k) PILL[k] = to;
   });
 }
 const quieto = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
