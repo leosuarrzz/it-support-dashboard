@@ -1579,6 +1579,23 @@ async function pulso(forzar) {
   } catch (e) {} finally { PULSO.corriendo = false; }
 }
 setInterval(pulso, 10000);
+/* Con un chat de Slack abierto y a la vista, cada 5 s se fija solo en ese chat si hay mensajes nuevos. */
+const CHAT = { corriendo: false };
+async function pulsoChat() {
+  const m = S.msg;
+  if (CHAT.corriendo || PULSO.corriendo || !S.boot || document.visibilityState !== 'visible' || ocupado()) return;
+  if (S.view !== 'mensajes' || m.tab !== 'slack' || !m.canal || m.sPend || !Array.isArray(m.hiloTs ? m.hiloMsgs : m.canalMsgs)) return;
+  CHAT.corriendo = true;
+  try {
+    const c = m.canal, r = await api('getPulso', { slack: [c], soloSlack: true }), u = r.slack && r.slack[c];
+    if (!u || m.canal !== c) return;
+    const conv = m.slack && (m.slack.conversaciones || []).find(x => x.id === c);
+    if (conv && (!conv.ultimo || conv.ultimo.ts !== u.ts)) conv.ultimo = u;
+    const L = m.canalMsgs;
+    if (m.hiloTs || (Array.isArray(L) && (!L.length || L[L.length - 1].ts !== u.ts))) await refrescoCanal();
+  } catch (e) {} finally { CHAT.corriendo = false; }
+}
+setInterval(pulsoChat, 5000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !S.boot) return;
   pulso(true);

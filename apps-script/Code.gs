@@ -949,7 +949,8 @@ function mailsLento_(q, desde) {
 function getPulso(o) {
   guard_(); o = o || {};
   var r = {};
-  try { r.mail = String(Gmail.Users.getProfile('me').historyId); } catch (e) { console.warn('Pulso Gmail: ' + e); }
+  // soloSlack: el chequeo rápido del chat abierto no revisa el mail.
+  if (!o.soloSlack) { try { r.mail = String(Gmail.Users.getProfile('me').historyId); } catch (e) { console.warn('Pulso Gmail: ' + e); } }
   var ids = (o.slack || []).filter(function (x) { return /^[A-Z0-9]{6,20}$/.test(String(x)); }).slice(0, 12);
   if (ids.length && props_().getProperty('SLACK_USER_TOKEN')) {
     try {
