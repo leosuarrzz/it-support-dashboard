@@ -1789,18 +1789,23 @@ function getJira(modo) {
   var c = cache.get(ck); if (c) return JSON.parse(c);
   var base = p.getProperty('JIRA_BASE_URL'), extra = jiraExtra_();
   var cond = modo === 'cerrados' ? 'statusCategory = Done AND updated >= -90d' : 'statusCategory != Done';
-  var jql = (extra ? '(' + extra + ') AND ' : '') + cond + ' ORDER BY updated DESC';
+  var proyectos = jiraProyectos_();
+  var ocultos = proyectos.filter(function (x) { return JIRA_OCULTOS.test(x.name || ''); }).map(function (x) { return x.key; });
+  var fuera = ocultos.length ? 'project not in (' + ocultos.map(function (k) { return '"' + k + '"'; }).join(', ') + ') AND ' : '';
+  if (extra) extra = '(' + extra + ')';
+  if (fuera) extra = (extra ? extra + ' AND ' : '') + fuera.replace(/ AND $/, '');
+  var jql = (extra ? extra + ' AND ' : '') + cond + ' ORDER BY updated DESC';
   var r = jiraBuscar_(jql, 600);
   var yo = ''; try { yo = jiraMiId_(); } catch (e) { console.warn(e); }
   var cuentas = jiraVarias_([
-    ['/rest/api/3/search/approximate-count', 'post', { jql: (extra ? '(' + extra + ') AND ' : '') + 'statusCategory != Done' }],
-    ['/rest/api/3/search/approximate-count', 'post', { jql: (extra ? '(' + extra + ') AND ' : '') + 'statusCategory = Done AND resolved >= -7d' }],
-    ['/rest/api/3/search/approximate-count', 'post', { jql: (extra ? '(' + extra + ') AND ' : '') + 'created >= -7d' }],
-    ['/rest/api/3/project/search?maxResults=100&orderBy=name', 'get'],
+    ['/rest/api/3/search/approximate-count', 'post', { jql: (extra ? extra + ' AND ' : '') + 'statusCategory != Done' }],
+    ['/rest/api/3/search/approximate-count', 'post', { jql: (extra ? extra + ' AND ' : '') + 'statusCategory = Done AND resolved >= -7d' }],
+    ['/rest/api/3/search/approximate-count', 'post', { jql: (extra ? extra + ' AND ' : '') + 'created >= -7d' }],
   ]);
-  var espacios = ((cuentas[3] && cuentas[3].values) || []).map(function (x) { return { clave: x.key, nombre: x.name, tipo: x.projectTypeKey }; });
+  r.issues = r.issues.filter(function (i) { return !JIRA_OCULTOS.test(i.proyecto || ''); });
+  var espacios = proyectos.filter(function (x) { return !JIRA_OCULTOS.test(x.name || ''); }).map(function (x) { return { clave: x.key, nombre: x.name, tipo: x.projectTypeKey }; });
   var out = {
-    configurado: true, base: base, modo: modo, jql: jql, yo: yo, filtroExtra: extra,
+    configurado: true, base: base, modo: modo, jql: jql, yo: yo, filtroExtra: jiraExtra_(),
     issues: r.issues, mas: r.mas,
     totales: { abiertos: cuentas[0].count, resueltos7: cuentas[1].count, creados7: cuentas[2].count },
     espacios: espacios,
@@ -1810,8 +1815,21 @@ function getJira(modo) {
   return out;
 }
 
+/** Espacios de Jira que la app no muestra (pedido de Alex). Se comparan por nombre. */
+var JIRA_OCULTOS = /^\s*my\s*it\s*team\s*$/i;
+
+/** Lista de espacios de Jira (cacheada 1 hora). */
+function jiraProyectos_() {
+  var cache = CacheService.getUserCache(), c = cache.get('jira_proy');
+  if (c) return JSON.parse(c);
+  var j = jiraReq_('/rest/api/3/project/search?maxResults=100&orderBy=name');
+  var v = (j.values || []).map(function (x) { return { key: x.key, name: x.name, projectTypeKey: x.projectTypeKey }; });
+  var s = JSON.stringify(v); if (s.length < 95000) cache.put('jira_proy', s, 3600);
+  return v;
+}
+
 function jiraLimpiarCache_() {
-  CacheService.getUserCache().removeAll(['jira_', 'jira_todos', 'jira2_', 'jira2_cerrados']);
+  CacheService.getUserCache().removeAll(['jira_', 'jira_todos', 'jira2_', 'jira2_cerrados', 'jira_proy']);
 }
 
 /** Detalle de un issue con todo lo que se puede hacer sobre él. */
