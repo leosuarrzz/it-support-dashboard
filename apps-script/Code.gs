@@ -1373,8 +1373,13 @@ function getSlackConversaciones() {
   } while (cursor && convs.length < 600);
   var canales = convs.filter(function (x) { return !x.is_im && !x.is_mpim && prioridad.indexOf(x.name) !== -1; });
   var otrosCanales = convs.filter(function (x) { return !x.is_im && !x.is_mpim && prioridad.indexOf(x.name) === -1; }).slice(0, 15);
-  var dms = convs.filter(function (x) { return x.is_im || x.is_mpim; });
-  var elegidas = canales.concat(otrosCanales, dms).slice(0, 70);
+  // Slack no devuelve los chats ordenados por actividad: con muchos chats, los recientes podían quedar afuera.
+  // Primero van los que tuvieron mensajes en los últimos 30 días (según la búsqueda) y los que ya estaban activos.
+  var activos = slackDmsActivos_();
+  var dms = convs.filter(function (x) { return x.is_im || x.is_mpim; })
+    .map(function (x, i) { var k = activos.indexOf(x.id); return { x: x, k: k === -1 ? 1e6 + i : k }; })
+    .sort(function (a, b) { return a.k - b.k; }).map(function (o) { return o.x; });
+  var elegidas = canales.concat(otrosCanales, dms).slice(0, 80);
   var resps = UrlFetchApp.fetchAll(elegidas.map(function (x) { return slack_('conversations.history', { channel: x.id, limit: 1 }); }));
   var lista = elegidas.map(function (x, i) {
     var j = {}; try { j = JSON.parse(resps[i].getContentText()); } catch (e) {}
@@ -1389,8 +1394,32 @@ function getSlackConversaciones() {
   }).filter(function (x) { return x.ultimo; })
     .sort(function (a, b) { return (b.prioritario - a.prioritario) || (b.ultimo.ts - a.ultimo.ts); });
   var out = { configurado: true, equipo: equipo.team, conversaciones: lista };
+  try {
+    PropertiesService.getUserProperties().setProperty('SLACK_DMS_ACTIVOS', JSON.stringify(lista.filter(function (x) { return x.tipo === 'dm' || x.tipo === 'grupo'; })
+      .slice(0, 40).map(function (x) { return x.id; })));
+  } catch (e) {}
   var s = JSON.stringify(out); if (s.length < 95000) cache.put('slack_convs', s, 90);
   return out;
+}
+
+/** Ids de chats directos con actividad reciente: los que aparecen en la búsqueda de los últimos 30 días, y después los que ya se vieron activos. */
+function slackDmsActivos_() {
+  var ids = [];
+  try {
+    var desde = Utilities.formatDate(new Date(Date.now() - 30 * 864e5), 'GMT', 'yyyy-MM-dd');
+    for (var pag = 1; pag <= 2; pag++) {
+      var rq = slack_('search.messages', { query: 'after:' + desde, sort: 'timestamp', sort_dir: 'desc', count: 100, page: pag });
+      var j = JSON.parse(UrlFetchApp.fetch(rq.url, rq).getContentText());
+      if (!j.ok) { console.warn('search.messages: ' + j.error); break; }
+      var ms = (j.messages && j.messages.matches) || [];
+      ms.forEach(function (m) { var ch = m.channel || {}; if ((ch.is_im || ch.is_mpim) && ids.indexOf(ch.id) === -1) ids.push(ch.id); });
+      if (ms.length < 100) break;
+    }
+  } catch (e) { console.warn('slackDmsActivos_: ' + e); }
+  var guardados = [];
+  try { guardados = JSON.parse(PropertiesService.getUserProperties().getProperty('SLACK_DMS_ACTIVOS') || '[]'); } catch (e) {}
+  guardados.forEach(function (id) { if (ids.indexOf(id) === -1) ids.push(id); });
+  return ids;
 }
 
 function slackYo_() {
@@ -1573,7 +1602,7 @@ function getSlackImagen(fileId) {
 }
 
 /** Envía un mensaje a Slack como vos (en el canal o dentro de un hilo). Requiere el permiso chat:write. */
-function enviarSlack(canal, texto, hiloTs) {
+function enviarSlack(canal, texto, hiloTs, rapido) {
   guard_();
   texto = String(texto || '').trim();
   if (!texto) throw new Error('El mensaje está vacío.');
@@ -1590,6 +1619,8 @@ function enviarSlack(canal, texto, hiloTs) {
   if (!j.ok) throw new Error(j.error === 'missing_scope' ? 'Falta el permiso chat:write en la app de Slack (ver README).' : 'Slack: ' + j.error);
   CacheService.getUserCache().remove('slack_convs');
   historial_('Slack', hiloTs ? 'responder en hilo' : 'enviar', canal, '');
+  // rapido: la app ya mostró el mensaje en pantalla; no hace falta devolver toda la conversación.
+  if (rapido) return { ok: true, ts: j.ts };
   return hiloTs ? getSlackHilo(canal, hiloTs) : getSlackMensajes(canal);
 }
 

@@ -1539,10 +1539,10 @@ async function refrescoHilo() {
   try { const h = await api('getMailHilo', id); if (m.hiloId !== id || !Array.isArray(m.hilo)) return; if (JSON.stringify(h) !== JSON.stringify(m.hilo)) { m.hilo = h; if (S.view === 'mensajes') renderSuave(); } } catch (e) {}
 }
 async function refrescoCanal() {
-  const m = S.msg, c = m.canal, ht = m.hiloTs; if (!c) return;
+  const m = S.msg, c = m.canal, ht = m.hiloTs; if (!c || m.sPend) return;
   try {
     const L = ht ? await api('getSlackHilo', c, ht) : await api('getSlackMensajes', c);
-    if (m.canal !== c || m.hiloTs !== ht) return;
+    if (m.canal !== c || m.hiloTs !== ht || m.sPend) return;
     const k = ht ? 'hiloMsgs' : 'canalMsgs';
     if (JSON.stringify(L) !== JSON.stringify(m[k])) { m[k] = L; if (S.view === 'mensajes') renderSuave(); }
   } catch (e) {}
@@ -1994,7 +1994,8 @@ function slackMsgHtml(x, i, enHilo) {
   const reacs = (x.reacciones || []).map(r => `<button class="chip reac${r.mia ? ' mia' : ''}" data-act="sReac" data-i="${i}" data-e="${esc(r.nombre)}" title=":${esc(r.nombre)}:">${EMOJI[r.nombre] || ':' + esc(r.nombre) + ':'} ${r.n}</button>`).join('');
   const arch = (x.archivos || []).map(f => typeof f === 'string' ? `<span class="chip">${ic('clip', 1.8)} ${esc(f)}</span>` : String(f.tipo || '').startsWith('image/') ? sImgHtml(f) : `<button class="chip adj" data-act="sArch" data-f="${esc(f.id)}" data-audio="${f.audio ? 1 : ''}" title="${f.audio ? 'Escuchar' : 'Descargar'}">${f.audio ? '▶' : ic('clip', 1.8)} ${esc(f.nombre)}${f.tam ? ` <span style="color:var(--text3)">${fmtTam(f.tam)}</span>` : ''}</button>`).join(' ');
   const acc = `<div class="x sacc">${!enHilo ? `<button class="btn sm ico" data-act="slackHilo" data-i="${i}" title="Responder en el hilo">${ic('reply', 1.9)}</button>` : ''}<button class="btn sm ico" data-act="sReacMenu" data-i="${i}" title="Reaccionar">${ic('smile', 1.9)}</button>${x.mio ? `<button class="btn sm ico" data-act="sEditar" data-i="${i}" title="Editar">${ic('pen', 1.9)}</button><button class="btn sm ico" data-act="sBorrar" data-i="${i}" title="Borrar">${ic('trash', 1.9)}</button>` : ''}<button class="btn sm ico" data-act="aJiraS" data-i="${i}" title="Crear pedido en Jira">${ic('ticket', 1.9)}</button><button class="btn sm ico" data-act="slackTicket" data-i="${i}" title="Crear ticket en la planilla">${ic('plus', 2.2)}</button></div>`;
-  return `<div class="bubble">${av(x.autor)}<div class="c"><div class="msg" style="padding:0;border:0"><div class="h"><b>${esc(x.autor)}</b><span>${new Date(x.ts * 1000).toLocaleString('es-UY', { dateStyle: 'short', timeStyle: 'short' })}</span>${x.editado ? '<span style="color:var(--text3);font-size:11px">(editado)</span>' : ''}</div><div class="b">${esc(x.texto)}</div>${arch ? `<div class="adjs">${arch}</div>` : ''}${reacs || (!enHilo && x.respuestas) ? `<div class="adjs">${reacs}${!enHilo && x.respuestas ? `<button class="chip acc adj" data-act="slackHilo" data-i="${i}">${x.respuestas} respuesta${x.respuestas > 1 ? 's' : ''} · ver hilo</button>` : ''}</div>` : ''}<div class="reacmenu" id="rm_${i}"></div></div></div>${acc}</div>`;
+  const espera = x.pendiente || x.fallo;
+  return `<div class="bubble"${x.pendiente ? ' style="opacity:.55"' : ''}>${av(x.autor)}<div class="c"><div class="msg" style="padding:0;border:0"><div class="h"><b>${esc(x.autor)}</b><span>${x.pendiente ? 'Enviando…' : x.fallo ? '<span style="color:var(--crit)">No se envió</span>' : new Date(x.ts * 1000).toLocaleString('es-UY', { dateStyle: 'short', timeStyle: 'short' })}</span>${x.editado ? '<span style="color:var(--text3);font-size:11px">(editado)</span>' : ''}</div><div class="b">${esc(x.texto)}</div>${arch ? `<div class="adjs">${arch}</div>` : ''}${reacs || (!enHilo && x.respuestas) ? `<div class="adjs">${reacs}${!enHilo && x.respuestas ? `<button class="chip acc adj" data-act="slackHilo" data-i="${i}">${x.respuestas} respuesta${x.respuestas > 1 ? 's' : ''} · ver hilo</button>` : ''}</div>` : ''}<div class="reacmenu" id="rm_${i}"></div></div></div>${espera ? '' : acc}</div>`;
 }
 const slackLista = () => S.msg.hiloTs ? S.msg.hiloMsgs : S.msg.canalMsgs;
 function canalHtml() {
@@ -2042,8 +2043,9 @@ async function grabarAudio() {
 async function slackEnviar(btn) {
   const m = S.msg, txt = ($('#rp_slack').value || '').trim();
   if (!txt && !m.sAdj.length) return toast('Escribí el mensaje');
-  btn.disabled = true;
   const canal = m.canal, hilo = m.hiloTs;
+  if (!m.sAdj.length) return slackEnviarRapido(txt, canal, hilo);
+  btn.disabled = true;
   try {
     let r;
     if (m.sAdj.length) {
@@ -2052,6 +2054,29 @@ async function slackEnviar(btn) {
     if (S.msg.canal === canal) { if (hilo) m.hiloMsgs = r; else m.canalMsgs = r; m.sAbajo = true; m.sNuevo = true; }
     m.rpSlack = ''; m.sAdj = []; render(); toast('Enviado');
   } catch (er) { btn.disabled = false; falla(er); }
+}
+/* El mensaje aparece al instante y la caja queda libre para seguir escribiendo; los envíos salen en orden, de a uno. */
+function slackEnviarRapido(txt, canal, hilo) {
+  const m = S.msg, k = hilo ? 'hiloMsgs' : 'canalMsgs', L = m[k] || [], yo = L.find(x => x.mio);
+  const p = { autor: yo ? yo.autor : 'Vos', mio: true, texto: txt, ts: Date.now() / 1000, pendiente: true, reacciones: [], archivos: [] };
+  m[k] = L.concat(p); m.rpSlack = ''; m.sAbajo = true; m.sPend = (m.sPend || 0) + 1;
+  render(); const t = $('#rp_slack'); if (t) { t.value = ''; t.focus({ preventScroll: true }); }
+  const igual = () => m.canal === canal && m.hiloTs === hilo;
+  m.sCola = (m.sCola || Promise.resolve()).then(async () => {
+    try { await api('enviarSlack', canal, txt, hilo, true); p.pendiente = false; }
+    catch (er) {
+      p.pendiente = false; p.fallo = true; falla(er);
+      const t2 = $('#rp_slack'); if (t2 && igual() && !t2.value) { t2.value = txt; m.rpSlack = txt; }
+    }
+    m.sPend--;
+    if (!m.sPend && igual()) {
+      try {
+        const r = hilo ? await api('getSlackHilo', canal, hilo) : await api('getSlackMensajes', canal);
+        if (!m.sPend && igual()) { m[k] = r.concat((m[k] || []).filter(x => x.fallo)); m.sAbajo = true; }
+      } catch (e) {}
+    }
+    if (S.view === 'mensajes') renderSuave();
+  });
 }
 async function slackUsuarios() {
   if (!S.slackUsr) S.slackUsr = await api('getSlackUsuarios');
