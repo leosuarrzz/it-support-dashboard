@@ -674,6 +674,31 @@ function getInstructivos(forzar) {
 }
 
 /** Crea un documento con el problema y la solución en INSTRUCTIVOS › Soluciones desde la app y lo registra en la planilla de la app. */
+/** Capturas y archivos del instructivo: las imágenes van dentro del documento; el resto se guarda en la subcarpeta Adjuntos y queda un link. */
+function instrAdjuntos_(b, adj, dest, titulo) {
+  adj = (adj || []).filter(function (a) { return a && a.b64; }).slice(0, 10);
+  if (!adj.length) return;
+  var total = adj.reduce(function (t, a) { return t + String(a.b64).length * 0.75; }, 0);
+  if (total > 20 * 1048576) throw new Error('Los adjuntos superan los 20 MB.');
+  b.appendParagraph('Capturas y adjuntos').setHeading(DocumentApp.ParagraphHeading.HEADING2);
+  var carpeta = null;
+  adj.forEach(function (a) {
+    var nombre = String(a.nombre || 'archivo').slice(0, 120), tipo = String(a.tipo || 'application/octet-stream');
+    var blob = Utilities.newBlob(Utilities.base64Decode(a.b64), tipo, nombre);
+    if (/^image\/(png|jpe?g|gif)$/i.test(tipo)) {
+      try {
+        var img = b.appendParagraph('').appendInlineImage(blob), w = img.getWidth(), h = img.getHeight();
+        if (w > 600) { img.setWidth(600).setHeight(Math.round(h * 600 / w)); }
+        b.appendParagraph(nombre).editAsText().setItalic(true).setFontSize(9);
+        return;
+      } catch (e) { console.warn('Imagen ' + nombre + ': ' + e); }
+    }
+    if (!carpeta) { var it = dest.getFoldersByName('Adjuntos'); carpeta = it.hasNext() ? it.next() : dest.createFolder('Adjuntos'); }
+    var f = carpeta.createFile(blob.setName(String(titulo).slice(0, 60) + ' - ' + nombre));
+    b.appendParagraph('📎 ' + nombre).setLinkUrl(f.getUrl());
+  });
+}
+
 function guardarInstructivo(d) {
   guard_();
   d = d || {};
@@ -692,6 +717,7 @@ function guardarInstructivo(d) {
   var verif = enmascarar_(String(d.verificacion || '').trim()), notas = enmascarar_(String(d.notas || '').trim());
   if (verif) { b.appendParagraph('Cómo comprobar que quedó resuelto').setHeading(DocumentApp.ParagraphHeading.HEADING2); verif.split(/\n+/).forEach(function (l) { if (l.trim()) b.appendParagraph(l.trim()); }); }
   if (notas) { b.appendParagraph('Si vuelve a pasar').setHeading(DocumentApp.ParagraphHeading.HEADING2); notas.split(/\n+/).forEach(function (l) { if (l.trim()) b.appendParagraph(l.trim()); }); }
+  instrAdjuntos_(b, d.adjuntos, dest, tituloDoc);
   b.appendParagraph('Datos').setHeading(DocumentApp.ParagraphHeading.HEADING2);
   b.appendParagraph('Ticket: ' + (d.ticket || '—') + '\nFecha: ' + Utilities.formatDate(new Date(), 'America/Montevideo', 'dd/MM/yyyy') + '\nEtiquetas: ' + (claves || '—') + '\nGuardado desde el dashboard de Soporte IT.');
   var p0 = b.getParagraphs()[0]; if (p0 && !p0.getText()) p0.removeFromParent();

@@ -264,7 +264,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13.5px}
 .side .nav,.side .brand,.side .buscarbtn{position:relative;z-index:1}
 .side.pilled .nav.on{background:transparent;border-color:transparent;box-shadow:none}
 .sintr,.sintr *{transition:none!important}
-.iabar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 14px}.iabar .cap{margin:0}
+.iabar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 14px}.iabar .cap{margin:0}.iabar .cap svg{width:14px;height:14px;vertical-align:-2px}
 .spin.chico{width:13px;height:13px;border-width:2px;margin:0;display:inline-block;vertical-align:-2px}
 .f textarea.iacarga,.f input.iacarga{background-image:linear-gradient(90deg,transparent,var(--accent-soft),transparent);background-size:200% 100%;animation:sk 1.2s infinite}
 .f textarea.iahecho,.f input.iahecho{animation:brillo 2s ease-out}
@@ -2490,7 +2490,23 @@ async function cargarInstr(forzar) {
   if (S.view === 'instructivos') render();
 }
 const tituloInstr = s => { s = corto(s, 70); return s.charAt(0).toUpperCase() + s.slice(1); };
+/* Adjuntos del instructivo: las imágenes se ven en miniatura. */
+function instrAdjHtml() {
+  const L = S.inAdj || [];
+  return L.length ? `<div class="adjs" style="margin-top:8px">${L.map((a, i) => `<span class="chip">${/^image\//.test(a.tipo) ? `<img src="data:${esc(a.tipo)};base64,${a.b64}" alt="" style="width:34px;height:24px;object-fit:cover;border-radius:4px">` : ic('clip', 1.8)} ${esc(a.nombre)} <span style="color:var(--text3)">${fmtTam(a.tam)}</span><button class="xchip" data-act="quitarAdj" data-k="in" data-i="${i}" title="Quitar">×</button></span>`).join('')}</div>` : '';
+}
+const pintarInAdj = () => { const x = $('#in_adj'); if (x) x.innerHTML = instrAdjHtml(); };
+document.addEventListener('paste', async e => {
+  if (!$('#in_adj')) return;
+  const fs = [...((e.clipboardData && e.clipboardData.files) || [])];
+  if (!fs.length) return;
+  e.preventDefault();
+  const n = (S.inAdj || []).length;
+  await leerArchivos(fs.map((f, i) => f.name && f.name !== 'image.png' ? f : new File([f], `captura-${n + i + 1}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type })), S.inAdj = S.inAdj || []);
+  pintarInAdj(); toast('Captura agregada');
+});
 function abrirInstr(key, auto, sol) {
+  S.inAdj = [];
   const t = S.T.find(x => x.key === key) || {};
   sol = sol || t.solucion || '';
   const et = [...temasI((t.ticket || '') + ' ' + sol)].join(', ');
@@ -2504,12 +2520,13 @@ function abrirInstr(key, auto, sol) {
     <div class="f"><label>Cómo comprobar que quedó resuelto (opcional)</label><textarea id="in_v" style="min-height:60px"></textarea></div>
     <div class="f"><label>Si vuelve a pasar (opcional)</label><textarea id="in_n" style="min-height:60px"></textarea></div>
     <div class="f"><label>Etiquetas</label><input id="in_e" value="${esc(et)}" placeholder="vpn, impresora, outlook…"></div>
-    <div class="note">${ic('lock', 2).replace('<svg', '<svg width="13" height="13" style="vertical-align:-2px"')} No escribas contraseñas. Si aparece una, se guarda tapada.</div>
+    <div class="f"><label>Capturas y archivos (opcional)</label><div class="iabar"><label class="btn sm">${ic('clip', 1.9)} Adjuntar<input type="file" multiple hidden data-adj="in"></label><span class="cap">O pegá una captura con Ctrl+V. Las fotos quedan dentro del documento.</span></div><div id="in_adj"></div></div>
+    <div class="note">${ic('lock', 2).replace('<svg', '<svg width="13" height="13" style="vertical-align:-2px"')} No escribas contraseñas. Si aparece una, se guarda tapada. Revisá que las capturas tampoco muestren ninguna.</div>
   </div>
   <div class="sf">${auto ? '<button class="btn" data-act="cerrar">Ahora no</button>' : ''}<button class="btn pri" data-act="guardarInstr" data-k="${esc(key)}">${ic('book', 2)} Guardar en Drive</button></div>`);
 }
 async function guardarInstr(btn) {
-  const d = { titulo: $('#in_t').value.trim(), problema: $('#in_p').value.trim(), solucion: $('#in_s').value.trim(), verificacion: $('#in_v').value.trim(), notas: $('#in_n').value.trim(), claves: $('#in_e').value.trim(), ticket: '' };
+  const d = { titulo: $('#in_t').value.trim(), problema: $('#in_p').value.trim(), solucion: $('#in_s').value.trim(), verificacion: $('#in_v').value.trim(), notas: $('#in_n').value.trim(), claves: $('#in_e').value.trim(), ticket: '', adjuntos: (S.inAdj || []).map(a => ({ nombre: a.nombre, tipo: a.tipo, b64: a.b64 })) };
   if (!d.titulo || !d.solucion) return toast('Completá el título y cómo lo resolviste');
   const t = S.T.find(x => x.key === btn.dataset.k); if (t) d.ticket = [t.id, t.nombre, t.fecha].filter(Boolean).join(' · ');
   btn.disabled = true; btn.textContent = 'Guardando…';
@@ -3030,6 +3047,7 @@ document.addEventListener('click', async e => {
   if (a === 'reenviar') { const h = S.msg.gmail.hilos.find(x => x.id === S.msg.hiloId) || {}; return redactar({ modo: 'reenviar', hiloId: S.msg.hiloId, msgId: el.dataset.m || null, asunto: 'Fwd: ' + (h.asunto || '') }); }
   if (a === 'cmEnviar') return cmEnviar(el);
   if (a === 'verCc') { S.msg.rp.verCc = !S.msg.rp.verCc; render(); const x = $(S.msg.rp.verCc ? '#rp_cc' : '#rp_mail'); if (x) x.focus(); return; }
+  if (a === 'quitarAdj' && el.dataset.k === 'in') { S.inAdj.splice(+el.dataset.i, 1); return pintarInAdj(); }
   if (a === 'quitarAdj') { const L = el.dataset.k === 'cm' ? S.msg.comp.adj : el.dataset.k === 'jf' ? S.jf.adj : S.msg.rp.adj; L.splice(+el.dataset.i, 1); if (el.dataset.k === 'cm') $('#cm_adj').innerHTML = adjChips(L, 'cm'); else render(); return; }
   if (a === 'mailAcc') return mailAcc(el.dataset.v, el.dataset.e);
   if (a === 'mailEtq') return mailEtq();
@@ -3115,6 +3133,7 @@ document.addEventListener('change', async e => {
   }
   if (e.target.dataset.jcampo && S.jf) { S.jf.extra[e.target.dataset.jcampo] = e.target.value; return; }
   if (e.target.dataset.adj) {
+    if (e.target.dataset.adj === 'in') { await leerArchivos([...e.target.files], S.inAdj = S.inAdj || []); e.target.value = ''; return pintarInAdj(); }
     const k = e.target.dataset.adj, L = k === 'cm' ? S.msg.comp.adj : k === 'jf' ? S.jf.adj : S.msg.rp.adj;
     await leerArchivos([...e.target.files], L); e.target.value = '';
     if (k === 'cm') $('#cm_adj').innerHTML = adjChips(L, 'cm'); else render();
