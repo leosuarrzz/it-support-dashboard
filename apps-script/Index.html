@@ -165,6 +165,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13.5px}
 /* Sheet modal */
 .veil{position:fixed;inset:0;background:rgba(0,0,0,.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
 .veil.on{display:flex;animation:fade .2s}
+.sheet.avisa{animation:sacudir .32s ease}@keyframes sacudir{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}60%{transform:translateX(6px)}}
 .sheet{background:var(--card);border-radius:20px;width:min(640px,100%);max-height:90vh;overflow:auto;box-shadow:0 24px 80px rgba(0,0,0,.3);animation:up .42s cubic-bezier(.32,.72,0,1)}
 .sheet .sh{display:flex;align-items:center;padding:18px 22px 6px;gap:10px}
 .sheet .sh h2{margin:0;font-size:20px;letter-spacing:-.02em}
@@ -2495,7 +2496,7 @@ function instrAdjHtml() {
   const L = S.inAdj || [];
   return L.length ? `<div class="adjs" style="margin-top:8px">${L.map((a, i) => `<span class="chip">${/^image\//.test(a.tipo) ? `<img src="data:${esc(a.tipo)};base64,${a.b64}" alt="" style="width:34px;height:24px;object-fit:cover;border-radius:4px">` : ic('clip', 1.8)} ${esc(a.nombre)} <span style="color:var(--text3)">${fmtTam(a.tam)}</span><button class="xchip" data-act="quitarAdj" data-k="in" data-i="${i}" title="Quitar">×</button></span>`).join('')}</div>` : '';
 }
-const pintarInAdj = () => { const x = $('#in_adj'); if (x) x.innerHTML = instrAdjHtml(); };
+const pintarInAdj = () => { const x = $('#in_adj'); if (x) x.innerHTML = instrAdjHtml(); S.sheetSucio = true; };
 document.addEventListener('paste', async e => {
   if (!$('#in_adj')) return;
   const fs = [...((e.clipboardData && e.clipboardData.files) || [])];
@@ -2550,7 +2551,7 @@ async function iaInstr(btn) {
     if (!$('#in_t')) return;
     const pon = (s, v) => { if (v) { const c = $(s); c.value = v; c.classList.remove('iacarga'); c.classList.add('iahecho'); } };
     pon('#in_t', r.titulo); pon('#in_p', r.problema); pon('#in_s', r.solucion); pon('#in_v', r.verificacion); pon('#in_n', r.notas); pon('#in_e', r.claves);
-    S.iaAntes = antes;
+    S.iaAntes = antes; S.sheetSucio = true;
     btn.outerHTML = `<button class="btn sm" data-act="iaDeshacer">${ic('undo', 2)} Volver a mis notas</button>`;
     toast('Listo. Revisalo y corregí lo que haga falta antes de guardar');
   } catch (e) { btn.disabled = false; btn.innerHTML = `${ic('spark', 2)} Mejorar con IA`; falla(e); }
@@ -2906,18 +2907,22 @@ async function guardarAj(extra) {
 }
 
 /* ───────────── Hoja modal ───────────── */
-function sheet(html, ancho) { clearTimeout(cerrarSheet.t); const x = $('#sheet'); x.classList.toggle('ancho', !!ancho); x.innerHTML = html; $('#veil').classList.remove('sale'); $('#veil').classList.add('on'); pills(x); }
+function sheet(html, ancho) { clearTimeout(cerrarSheet.t); S.sheetSucio = false; $('#sheet').classList.remove('avisa'); const x = $('#sheet'); x.classList.toggle('ancho', !!ancho); x.innerHTML = html; $('#veil').classList.remove('sale'); $('#veil').classList.add('on'); pills(x); }
 function cerrarSheet() {
   const v = $('#veil'); if (!v.classList.contains('on')) return;
   if (quieto()) return v.classList.remove('on');
   v.classList.add('sale'); clearTimeout(cerrarSheet.t); cerrarSheet.t = setTimeout(() => v.classList.remove('on', 'sale'), 190);
 }
-$('#veil').addEventListener('click', e => { if (e.target.id === 'veil') cerrarSheet(); });
+/* Un formulario no se cierra tocando el fondo (se perdía lo escrito): solo con la × o Cancelar. Escape tampoco lo cierra si escribiste algo. */
+const sheetConCampos = () => !!$('#sheet').querySelector('textarea, select, input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=radio])');
+function avisoSheet(txt) { const x = $('#sheet'); x.classList.remove('avisa'); void x.offsetWidth; x.classList.add('avisa'); toast(txt); }
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#sheet')) S.sheetSucio = true; });
+$('#veil').addEventListener('click', e => { if (e.target.id !== 'veil') return; if (sheetConCampos()) return avisoSheet('Para cerrar usá la × o Cancelar'); cerrarSheet(); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { const b = { rp_mail: '[data-act="mailResp"]:not([data-borrador])', rp_slack: '[data-act="slackEnviar"]', rp_jira: '[data-jx="comentar"]' }[e.target.id]; if (b) { e.preventDefault(); const x = $(b); if (x) x.click(); return; } }
   if (e.key === 'Enter' && e.target.id === 'gmailq') { e.preventDefault(); S.msg.gq = e.target.value.trim(); S.msg.gmail = null; S.msg.hilo = null; S.msg.hiloId = null; return render(); }
   if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) { e.preventDefault(); return PAL.abierto ? cerrarBuscador() : abrirBuscador(); }
-  if (e.key === 'Escape') cerrarSheet(); if (e.key === 'n' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); nuevoTicket(); } });
+  if (e.key === 'Escape') { if (S.sheetSucio && $('#veil').classList.contains('on') && sheetConCampos()) avisoSheet('Tenés cambios sin guardar: cerralo con la × o Cancelar'); else cerrarSheet(); } if (e.key === 'n' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); nuevoTicket(); } });
 
 /* ───────────── Eventos ───────────── */
 document.addEventListener('click', async e => {
