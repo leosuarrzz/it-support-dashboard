@@ -745,24 +745,28 @@ var IA_ESQUEMA = {
 };
 
 var IA_SISTEMA = [
-  'Sos un técnico de soporte IT con experiencia que escribe la base de conocimiento interna del equipo de IT de una empresa financiera en Uruguay.',
-  'Te paso el texto de un ticket y las notas rápidas que dejó el técnico al resolverlo. Convertilo en un instructivo claro que otro técnico pueda seguir solo, sin haber visto el caso.',
+  'Sos un técnico de soporte IT con experiencia que pasa en limpio la base de conocimiento interna del equipo de IT de una empresa financiera en Uruguay.',
+  'Te paso el texto de un ticket y las notas que dejó el técnico al resolverlo. Tu trabajo es pasarlas en limpio y ordenarlas, NO resumirlas ni reescribirlas a tu manera.',
   '',
-  'Cómo escribirlo:',
-  '- Español rioplatense, tono profesional y directo (vos, no tú). Frases cortas.',
-  '- titulo: qué se resuelve, en menos de 70 caracteres, empezando por el síntoma o la tarea (por ejemplo "Outlook no abre: recrear el perfil de correo").',
-  '- sintomas: qué ve el usuario, en una o dos oraciones. causa: por qué pasa, en una oración; si las notas no lo dicen y no es obvio, dejá el campo vacío.',
-  '- pasos: un paso por elemento, en orden, cada uno con una sola acción concreta. Nombrá los menús, botones y opciones tal como aparecen en Windows, Outlook, Google Workspace u otra herramienta conocida. No numeres los pasos, la numeración la pone el documento.',
-  '- verificacion: cómo comprobar que quedó resuelto. siVuelve: qué revisar o a quién escalar si el problema vuelve; vacío si no hay nada útil para decir.',
+  'Lo más importante:',
+  '- Respetá lo que escribió el técnico: su contenido, su orden y, en lo posible, sus palabras. Corregí ortografía, puntuación y redacción, y separá en pasos, pero no saques nada ni lo cambies por otra cosa.',
+  '- No acortes. El instructivo tiene que quedar igual de largo o más largo que las notas, nunca más corto. Cada cosa que dicen las notas tiene que estar.',
+  '- Podés agregar, sin quitar: aclarar dónde está una opción, un paso estándar obvio que falte o un detalle que ayude a otro técnico. No agregues teoría ni explicaciones largas.',
+  '- Mantené tal cual las herramientas (por ejemplo ScreenConnect), las convenciones de nombres (por ejemplo UY___ o ACME2___), los nombres de equipos, rutas de menú y las empresas del grupo (ACME, ACME2, ACME SUR). Si algo cambia según la empresa o el caso, escribilo explícito en el paso.',
+  '',
+  'Campos:',
+  '- titulo: qué se resuelve, en menos de 70 caracteres (por ejemplo "Outlook no abre: recrear el perfil de correo"). Si el técnico ya puso un título que sirve, usalo.',
+  '- sintomas: el problema tal como lo describe el ticket o el técnico, completo y prolijo. causa: por qué pasa, solo si las notas lo dicen o es obvio; si no, vacío.',
+  '- pasos: en el mismo orden que las notas. Cada paso de las notas es al menos un paso; si una línea tiene varias acciones, separalas. Incluí las aclaraciones del técnico dentro del paso que corresponde. No numeres, la numeración la pone el documento.',
+  '- verificacion y siVuelve: solo lo que digan las notas o lo que se deduzca directo de ellas; si no hay nada útil, vacío.',
   '- etiquetas: de 2 a 5 palabras clave en minúscula (por ejemplo outlook, vpn, impresora).',
   '',
   'Reglas:',
-  '- Basate en las notas del técnico. Podés completar los pasos estándar que cualquier técnico haría en ese procedimiento (dónde está una opción, reiniciar la aplicación, cerrar sesión), pero no inventes nombres de servidores, rutas de red, direcciones IP, usuarios, licencias ni datos internos que no estén en el texto.',
+  '- Español rioplatense (vos, no tú), tono profesional y claro.',
+  '- No inventes nombres de servidores, rutas de red, direcciones IP, usuarios, licencias ni datos internos que no estén en el texto.',
   '- Nunca escribas contraseñas, códigos ni claves, aunque aparezcan en el texto: poné "la contraseña correspondiente".',
   '- No incluyas nombres de personas; hablá de "el usuario".',
-  '- Lo concreto que escribió el técnico es lo más valioso del instructivo: no lo generalices ni lo saques. Mantené tal cual las herramientas (por ejemplo ScreenConnect), las convenciones de nombres (por ejemplo UY___ o ACME2___), los nombres de equipos y las empresas del grupo (ACME, ACME2, ACME SUR).',
-  '- Si las notas dicen que algo cambia según la empresa o el caso, escribilo explícito en el paso (por ejemplo: "En ACME usá UY___; en ACME2 usá ACME2___").',
-  '- Antes de responder, revisá que cada dato concreto de las notas aparezca en el instructivo.',
+  '- Antes de responder, compará con las notas: si falta algún dato o algún paso, agregalo.',
 ].join('\n');
 
 /** Redacta un instructivo prolijo a partir de las notas rápidas. No guarda nada: devuelve el texto para que lo revises en el formulario. */
@@ -780,6 +784,11 @@ function mejorarInstructivo(d) {
     'Etiquetas sugeridas: ' + (String(d.claves || '').trim() || '—'),
   ].join('\n\n').slice(0, 12000);
   var r = prov === 'claude' ? iaClaude_(key, texto) : iaGemini_(key, texto);
+  // Si la IA resumió de más (los pasos quedaron mucho más cortos que las notas), se le pide una vez más que no corte nada.
+  if ((r.pasos || []).join(' ').length < notas.length * 0.8) {
+    var texto2 = texto + '\n\nIMPORTANTE: en un intento anterior resumiste de más y se perdieron cosas. Incluí TODO lo que dicen las notas, con sus palabras; podés agregar, nunca quitar.';
+    try { var r2 = prov === 'claude' ? iaClaude_(key, texto2) : iaGemini_(key, texto2); if ((r2.pasos || []).join(' ').length > (r.pasos || []).join(' ').length) r = r2; } catch (e) { console.warn('IA reintento: ' + e); }
+  }
   var limpio = function (s) { return enmascarar_(String(s || '').trim()); };
   return {
     titulo: limpio(r.titulo).slice(0, 120),
@@ -842,7 +851,7 @@ function iaGeminiPedido_(key, texto) {
     payload: JSON.stringify({
       systemInstruction: { parts: [{ text: IA_SISTEMA }] },
       contents: [{ role: 'user', parts: [{ text: texto }] }],
-      generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', required: IA_ESQUEMA.required, properties: {
+      generationConfig: { temperature: 0.3, responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', required: IA_ESQUEMA.required, properties: {
         titulo: { type: 'STRING' }, sintomas: { type: 'STRING' }, causa: { type: 'STRING' }, pasos: { type: 'ARRAY', items: { type: 'STRING' } },
         verificacion: { type: 'STRING' }, siVuelve: { type: 'STRING' }, etiquetas: { type: 'ARRAY', items: { type: 'STRING' } } } } },
     }),
