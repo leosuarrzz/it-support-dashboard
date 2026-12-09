@@ -2221,8 +2221,8 @@ function canalHtml() {
   return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">${enHilo ? `<button class="btn sm" data-act="slackSinHilo">← ${esc(c.nombre || '')}</button><h3 style="flex:1;font-size:17px">Hilo de ${esc(m.hiloAutor)}</h3>` : `<div style="flex:1;min-width:0"><h3 style="font-size:19px">${esc(c.nombre || '')}</h3>${c.tipo === 'dm' ? presenciaHtml(m.canal) : ''}</div>`}<a class="btn sm" href="${esc(c.url || '#')}" target="_blank" rel="noopener">${ic('ext')} Slack</a></div>
     <div class="conv-body">${!enHilo && L && L.length >= 40 && m.sSinMas !== m.canal ? `<div class="santes"><button class="btn sm" data-act="sAnteriores">${m.sCargAnt ? 'Cargando…' : 'Ver mensajes anteriores'}</button></div>` : ''}${!L ? '<div class="skel"></div><div class="skel"></div>' : L.map((x, i) => slackMsgHtml(x, i, enHilo) + (enHilo && i === 0 && L.length > 1 ? `<div class="sephilo">${L.length - 1} respuesta${L.length > 2 ? 's' : ''}</div>` : '')).join('') || '<div class="empty">Sin mensajes.</div>'}</div>
     ${L ? `<div class="composer"><textarea id="rp_slack" placeholder="${enHilo ? 'Responder en el hilo…' : 'Mensaje para ' + esc(c.nombre || '') + '…'}">${esc(m.rpSlack)}</textarea>
-      ${m.sAdj.length ? `<div class="adjs" style="margin-top:8px">${m.sAdj.map((a, i) => `<span class="chip">${a.audio ? '🎙' : ic('clip', 1.8)} ${esc(a.nombre)} <span style="color:var(--text3)">${fmtTam(a.tam)}</span><button class="xchip" data-act="sQuitarAdj" data-i="${i}" title="Quitar">×</button></span>`).join('')}</div>` : ''}
-      <div class="bar"><label class="btn sm ico" title="Adjuntar archivos">${ic('clip', 1.9)}<input type="file" multiple hidden data-sadj="1"></label><button class="btn sm ico${grab ? ' rec' : ''}" data-act="sGrabar" title="${grab ? 'Detener grabación' : 'Grabar audio'}">${grab ? '■' : ic('mic', 1.9)}</button>${grab ? `<span class="rec-t" id="rec_t">Grabando…</span>` : ''}<button class="btn sm ico" data-act="sMencion" title="Mencionar a alguien">@</button><span class="hint">Sale con tu usuario de Slack · Ctrl+Enter para enviar</span><button class="btn pri" data-act="slackEnviar">Enviar</button></div></div>` : ''}`;
+      ${m.sAdj.length ? `<div class="adjs" style="margin-top:8px">${m.sAdj.map((a, i) => `<span class="chip">${a.audio ? '🎙' : /^image\//.test(a.tipo) ? `<img src="data:${esc(a.tipo)};base64,${a.b64}" alt="" style="width:34px;height:24px;object-fit:cover;border-radius:4px">` : ic('clip', 1.8)} ${esc(a.nombre)} <span style="color:var(--text3)">${fmtTam(a.tam)}</span><button class="xchip" data-act="sQuitarAdj" data-i="${i}" title="Quitar">×</button></span>`).join('')}</div>` : ''}
+      <div class="bar"><label class="btn sm ico" title="Adjuntar archivos">${ic('clip', 1.9)}<input type="file" multiple hidden data-sadj="1"></label><button class="btn sm ico${grab ? ' rec' : ''}" data-act="sGrabar" title="${grab ? 'Detener grabación' : 'Grabar audio'}">${grab ? '■' : ic('mic', 1.9)}</button>${grab ? `<span class="rec-t" id="rec_t">Grabando…</span>` : ''}<button class="btn sm ico" data-act="sMencion" title="Mencionar a alguien">@</button><span class="hint">Sale con tu usuario de Slack · Ctrl+V pega capturas · Ctrl+Enter para enviar</span><button class="btn pri" data-act="slackEnviar">Enviar</button></div></div>` : ''}`;
 }
 async function abrirHiloSlack(i) {
   const m = S.msg, x = m.canalMsgs[i];
@@ -2989,6 +2989,32 @@ function instrAdjHtml() {
   return L.length ? `<div class="adjs" style="margin-top:8px">${L.map((a, i) => `<span class="chip">${/^image\//.test(a.tipo) ? `<img src="data:${esc(a.tipo)};base64,${a.b64}" alt="" style="width:34px;height:24px;object-fit:cover;border-radius:4px">` : ic('clip', 1.8)} ${esc(a.nombre)} <span style="color:var(--text3)">${fmtTam(a.tam)}</span><button class="xchip" data-act="quitarAdj" data-k="in" data-i="${i}" title="Quitar">×</button></span>`).join('')}</div>` : '';
 }
 const pintarInAdj = () => { const x = $('#in_adj'); if (x) x.innerHTML = instrAdjHtml(); S.sheetSucio = true; };
+/* Chat de Slack: pegar una captura o una foto copiada (Ctrl+V) o arrastrarla al cuadro la adjunta al mensaje. */
+async function slackSumarArchivos(fs) {
+  const L = S.msg.sAdj = S.msg.sAdj || [];
+  const grandes = fs.filter(f => f.size > 45 * 1048576); if (grandes.length) toast('Hay archivos de más de 45 MB: subilos directo en Slack.');
+  let n = L.filter(a => /^captura-/.test(a.nombre)).length;
+  for (let f of fs.filter(f => f.size <= 45 * 1048576)) {
+    if (!f.name || /^image\.(png|jpe?g|gif|webp)$/i.test(f.name)) f = new File([f], `captura-${++n}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type || 'image/png' });
+    const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(f); });
+    L.push({ nombre: f.name, tipo: f.type || 'application/octet-stream', tam: f.size, b64 });
+  }
+  const t = $('#rp_slack'); if (t) S.msg.rpSlack = t.value;
+  render(); const t2 = $('#rp_slack'); if (t2) t2.focus({ preventScroll: true });
+}
+const slackComposerActivo = () => S.view === 'mensajes' && S.msg.tab === 'slack' && !!$('#rp_slack') && !$('#veil').classList.contains('on');
+document.addEventListener('paste', e => {
+  if (!slackComposerActivo()) return;
+  const fs = [...((e.clipboardData && e.clipboardData.files) || [])];
+  if (!fs.length) return;
+  e.preventDefault(); slackSumarArchivos(fs).then(() => toast(fs.length > 1 ? `${fs.length} archivos agregados` : /^image\//.test(fs[0].type) ? 'Captura agregada' : 'Archivo agregado'));
+});
+document.addEventListener('dragover', e => { if (slackComposerActivo() && e.target.closest && e.target.closest('.composer') && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+document.addEventListener('drop', e => {
+  if (!slackComposerActivo() || !e.target.closest || !e.target.closest('.composer')) return;
+  const fs = [...((e.dataTransfer && e.dataTransfer.files) || [])]; if (!fs.length) return;
+  e.preventDefault(); slackSumarArchivos(fs);
+});
 document.addEventListener('paste', async e => {
   if (!$('#in_adj')) return;
   const fs = [...((e.clipboardData && e.clipboardData.files) || [])];
