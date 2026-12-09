@@ -534,6 +534,7 @@ kbd{font:600 10.5px/1 -apple-system,system-ui,sans-serif;padding:3px 5px;border-
 .reacmenu{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
 .reacmenu:empty{display:none}
 .reacmenu .btn{padding:0 8px;font-size:16px}
+.santes{text-align:center;margin:2px 0 10px}
 .sephilo{font-size:12px;color:var(--text3);border-bottom:1px solid var(--sep);margin:4px 0 10px;padding-bottom:4px}
 .btn.rec{background:#ff3b30;color:#fff;border-color:transparent}
 .rec-t{font-size:12.5px;color:#ff3b30;font-variant-numeric:tabular-nums}
@@ -780,6 +781,7 @@ window.__avisos = { configurado: true, url: '#', puedePublicar: true, visto: 0, 
     descargarAdjunto: () => espera({ nombre: 'orden-servicio.pdf', tipo: 'application/pdf', b64: btoa('hola') }),
     getPlantillasMail: () => espera(plantillas),
     guardarPlantillasMail: L => { plantillas = L; return espera(L); },
+    getSlackAnteriores: (id, antes) => { window.__antN = (window.__antN || 0) + 1; return espera({ msgs: Array.from({ length: 60 }, (_, i) => ({ autor: 'Viejo', usuario: 'U1', texto: 'viejo ' + window.__antN + '-' + i, ts: String(+antes - (60 - i) * 60), reacciones: [], archivos: [] })), mas: window.__antN < 2 }); },
     getSlackMensajes: id => espera([{ autor: 'Tomás Benítez', usuario: 'U1', texto: 'Buen día, ¿alguien más tiene problemas con el correo?', ts: Date.now() / 1000 - 3600, hilo: '', respuestas: 2, reacciones: [{ nombre: 'eyes', n: 2, mia: false }], archivos: [{ id: 'F1', nombre: 'captura.png', tipo: 'image/png', tam: 40000 }, { id: 'F9', nombre: 'rota.heic', tipo: 'image/heic', tam: 1000 }] }, { autor: 'Alex', usuario: 'U0', mio: true, texto: 'Lo reviso ahora', ts: Date.now() / 1000 - 600, reacciones: [], archivos: [{ id: 'F2', nombre: 'Audio.webm', tipo: 'audio/webm', tam: 9000, audio: true }] }]),
     getSlackImagen: id => id === 'F9' ? Promise.reject(new Error('x')) : espera({ tipo: 'image/png', b64: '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ogkhANGEEIBoQghANCEEIJoQAhBNCAGIJoQARBNCAKIJIQDRhBCAaEIIQDQhBCCaEAIQTQgBiCaEAEQTQgCiCSEA0YQQgGhCCEA0IQQgmhACEE0IAYgmhABEE0IAogkhANGEEIBoQghANCEEIJoQAhBNCAGIJoQARBNCAKIJIQDRhBCAaEIIQDQhBCCaEAIQTQgBiCaEAEQTQgCiCSEA0YQQgGhCCEA0IQQgmhACEE0IAYgmhABEE0IAogkhANGEEIBoQghANCEEIJoQAhBNCAGIJoQARBNCAKIJIQDRhBCAaEIIQDQhBCCaEAIQTQgBiCaEAEQTQgCiCSEA0YQQgGhCCEA0IQQgmhACEE0IAYgmhABEE0IAogkhANGEEIBoQghANCEEIJoQAhBNCAGIJoQARBNCAKIJIQDRhBCAaEIIQDQhBCCaEAIQTQgBiCaEAEQTQgCiCSEA0YQQgGhCCEA0IQQgmhACEE0IAYgmhABEE0IAogkhANGEEIBoQghANCEEIJoQAhBNCAGIJoQARBNCAKIJIQDRhBCAaEIIQDQhBCCaEAIQTQgBiCaEAEQTQgCiCSEA0YQQgGhCCEA0IQQgmhACEE0IAYgmhABEE0IAogkhANGEEIBoQghANCEEIJoQAhBNCAGIJoQARBNCAKIJIQDRhBCAaEIIQDQhBCCaEAIQTQgBiCaEAEQTQgCiCSEA0YQQgGhCCEA0IQQgmhACEE0IAYgmhABEE0IAogkhANGEEIBoQghANCEEIJoQAhBNCAGIJoQARBNCAKIJIQDRhBCAaEIIQDQhBCCaEAIQTQgBiCaEAEQTQgCiCSEA0YQQgGhCCEA0IQQgmhACEE0IAYgmhABEE0IAogkhANGEEIBoQghANCEEIJoQAhBNCAGIJoQARBNCAKIJIQDRhBCAaEIIQDQhBCCaEAIQ7T8UVREQZ506yAAAAABJRU5ErkJggg==' }, 400),
     getSlackHilo: (c, ts) => espera([{ autor: 'Tomás Benítez', texto: 'Buen día, ¿alguien más tiene problemas con el correo?', ts, reacciones: [], archivos: [] }, { autor: 'Ana', texto: 'A mí también', ts: ts + 60, reacciones: [], archivos: [] }]),
@@ -1543,9 +1545,9 @@ async function refrescoHilo() {
 async function refrescoCanal() {
   const m = S.msg, c = m.canal, ht = m.hiloTs; if (!c || m.sPend) return;
   try {
-    const L = ht ? await api('getSlackHilo', c, ht) : await api('getSlackMensajes', c);
+    const L0 = ht ? await api('getSlackHilo', c, ht) : await api('getSlackMensajes', c);
     if (m.canal !== c || m.hiloTs !== ht || m.sPend) return;
-    const k = ht ? 'hiloMsgs' : 'canalMsgs';
+    const k = ht ? 'hiloMsgs' : 'canalMsgs', L = ht ? L0 : slackUnir(m.canalMsgs, L0);
     if (JSON.stringify(L) !== JSON.stringify(m[k])) { m[k] = L; if (S.view === 'mensajes') renderSuave(); }
   } catch (e) {}
 }
@@ -2017,12 +2019,38 @@ function slackMsgHtml(x, i, enHilo) {
   return `<div class="bubble"${x.pendiente ? ' style="opacity:.55"' : ''}>${av(x.autor)}<div class="c"><div class="msg" style="padding:0;border:0"><div class="h"><b>${esc(x.autor)}</b><span>${x.pendiente ? 'Enviando…' : x.fallo ? '<span style="color:var(--crit)">No se envió</span>' : new Date(x.ts * 1000).toLocaleString('es-UY', { dateStyle: 'short', timeStyle: 'short' })}</span>${x.editado ? '<span style="color:var(--text3);font-size:11px">(editado)</span>' : ''}</div><div class="b">${esc(x.texto)}</div>${arch ? `<div class="adjs">${arch}</div>` : ''}${reacs || (!enHilo && x.respuestas) ? `<div class="adjs">${reacs}${!enHilo && x.respuestas ? `<button class="chip acc adj" data-act="slackHilo" data-i="${i}">${x.respuestas} respuesta${x.respuestas > 1 ? 's' : ''} · ver hilo</button>` : ''}</div>` : ''}<div class="reacmenu" id="rm_${i}"></div></div></div>${espera ? '' : acc}</div>`;
 }
 const slackLista = () => S.msg.hiloTs ? S.msg.hiloMsgs : S.msg.canalMsgs;
+/* Al refrescar un chat llegan solo los últimos mensajes: se conservan los más viejos que ya habías cargado. */
+function slackUnir(viejos, nuevos) {
+  if (!Array.isArray(viejos) || !Array.isArray(nuevos) || !nuevos.length) return nuevos;
+  const t0 = +nuevos[0].ts;
+  return viejos.filter(x => !x.pendiente && !x.fallo && +x.ts < t0).concat(nuevos);
+}
+/* Historial: trae los mensajes anteriores al primero que se ve, sin moverte de donde estás leyendo. */
+async function slackAnteriores() {
+  const m = S.msg, c = m.canal, L = m.canalMsgs;
+  if (m.sCargAnt || !c || m.hiloTs || !Array.isArray(L) || !L.length || m.sSinMas === c) return;
+  m.sCargAnt = true; const b = $('#main [data-act="sAnteriores"]'); if (b) { b.disabled = true; b.textContent = 'Cargando…'; }
+  try {
+    const r = await api('getSlackAnteriores', c, String(L[0].ts));
+    if (m.canal !== c || m.hiloTs || !Array.isArray(m.canalMsgs)) return;
+    const cb = $('#main .conv-body'), dist = cb ? cb.scrollHeight - cb.scrollTop : 0, t0 = +m.canalMsgs[0].ts;
+    m.canalMsgs = r.msgs.filter(x => +x.ts < t0).concat(m.canalMsgs);
+    if (!r.mas || !r.msgs.length) m.sSinMas = c;
+    m.sCargAnt = false; render();
+    const cb2 = $('#main .conv-body'); if (cb2 && dist) cb2.scrollTop = cb2.scrollHeight - dist;
+  } catch (er) { falla(er); } finally { if (m.sCargAnt) { m.sCargAnt = false; const b2 = $('#main [data-act="sAnteriores"]'); if (b2) { b2.disabled = false; b2.textContent = 'Ver mensajes anteriores'; } } }
+}
+/* Al llegar arriba de todo en un chat, se cargan solos los mensajes anteriores. */
+document.addEventListener('scroll', e => {
+  const t = e.target;
+  if (t && t.classList && t.classList.contains('conv-body') && t.scrollTop < 60 && S.view === 'mensajes' && S.msg.tab === 'slack' && !S.msg.hiloTs && t.querySelector('[data-act="sAnteriores"]')) slackAnteriores();
+}, true);
 function canalHtml() {
   const m = S.msg, c = (m.slack.conversaciones.find(x => x.id === m.canal)) || {};
   const L = slackLista(), enHilo = !!m.hiloTs;
   const grab = m.grabando;
   return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">${enHilo ? `<button class="btn sm" data-act="slackSinHilo">← ${esc(c.nombre || '')}</button><h3 style="flex:1;font-size:17px">Hilo de ${esc(m.hiloAutor)}</h3>` : `<h3 style="flex:1;font-size:19px">${esc(c.nombre || '')}</h3>`}<a class="btn sm" href="${esc(c.url || '#')}" target="_blank" rel="noopener">${ic('ext')} Slack</a></div>
-    <div class="conv-body">${!L ? '<div class="skel"></div><div class="skel"></div>' : L.map((x, i) => slackMsgHtml(x, i, enHilo) + (enHilo && i === 0 && L.length > 1 ? `<div class="sephilo">${L.length - 1} respuesta${L.length > 2 ? 's' : ''}</div>` : '')).join('') || '<div class="empty">Sin mensajes.</div>'}</div>
+    <div class="conv-body">${!enHilo && L && L.length >= 40 && m.sSinMas !== m.canal ? `<div class="santes"><button class="btn sm" data-act="sAnteriores">${m.sCargAnt ? 'Cargando…' : 'Ver mensajes anteriores'}</button></div>` : ''}${!L ? '<div class="skel"></div><div class="skel"></div>' : L.map((x, i) => slackMsgHtml(x, i, enHilo) + (enHilo && i === 0 && L.length > 1 ? `<div class="sephilo">${L.length - 1} respuesta${L.length > 2 ? 's' : ''}</div>` : '')).join('') || '<div class="empty">Sin mensajes.</div>'}</div>
     ${L ? `<div class="composer"><textarea id="rp_slack" placeholder="${enHilo ? 'Responder en el hilo…' : 'Mensaje para ' + esc(c.nombre || '') + '…'}">${esc(m.rpSlack)}</textarea>
       ${m.sAdj.length ? `<div class="adjs" style="margin-top:8px">${m.sAdj.map((a, i) => `<span class="chip">${a.audio ? '🎙' : ic('clip', 1.8)} ${esc(a.nombre)} <span style="color:var(--text3)">${fmtTam(a.tam)}</span><button class="xchip" data-act="sQuitarAdj" data-i="${i}" title="Quitar">×</button></span>`).join('')}</div>` : ''}
       <div class="bar"><label class="btn sm ico" title="Adjuntar archivos">${ic('clip', 1.9)}<input type="file" multiple hidden data-sadj="1"></label><button class="btn sm ico${grab ? ' rec' : ''}" data-act="sGrabar" title="${grab ? 'Detener grabación' : 'Grabar audio'}">${grab ? '■' : ic('mic', 1.9)}</button>${grab ? `<span class="rec-t" id="rec_t">Grabando…</span>` : ''}<button class="btn sm ico" data-act="sMencion" title="Mencionar a alguien">@</button><span class="hint">Sale con tu usuario de Slack · Ctrl+Enter para enviar</span><button class="btn pri" data-act="slackEnviar">Enviar</button></div></div>` : ''}`;
@@ -2035,7 +2063,7 @@ async function abrirHiloSlack(i) {
 }
 async function recargarSlackVista() {
   const m = S.msg;
-  try { if (m.hiloTs) m.hiloMsgs = await api('getSlackHilo', m.canal, m.hiloTs); else m.canalMsgs = await api('getSlackMensajes', m.canal); } catch (er) { falla(er); }
+  try { if (m.hiloTs) m.hiloMsgs = await api('getSlackHilo', m.canal, m.hiloTs); else m.canalMsgs = slackUnir(m.canalMsgs, await api('getSlackMensajes', m.canal)); } catch (er) { falla(er); }
   render();
 }
 async function grabarAudio() {
@@ -2070,7 +2098,7 @@ async function slackEnviar(btn) {
     if (m.sAdj.length) {
       for (let k = 0; k < m.sAdj.length; k++) { const a = m.sAdj[k]; r = await api('subirArchivoSlack', canal, hilo, { nombre: a.nombre, tipo: a.tipo, b64: a.b64, audio: !!a.audio }, k === 0 ? txt : ''); }
     } else r = await api('enviarSlack', canal, txt, hilo);
-    if (S.msg.canal === canal) { if (hilo) m.hiloMsgs = r; else m.canalMsgs = r; m.sAbajo = true; m.sNuevo = true; }
+    if (S.msg.canal === canal) { if (hilo) m.hiloMsgs = r; else m.canalMsgs = slackUnir(m.canalMsgs, r); m.sAbajo = true; m.sNuevo = true; }
     m.rpSlack = ''; m.sAdj = []; render(); toast('Enviado');
   } catch (er) { btn.disabled = false; falla(er); }
 }
@@ -2091,7 +2119,7 @@ function slackEnviarRapido(txt, canal, hilo) {
     if (!m.sPend && igual()) {
       try {
         const r = hilo ? await api('getSlackHilo', canal, hilo) : await api('getSlackMensajes', canal);
-        if (!m.sPend && igual()) { m[k] = r.concat((m[k] || []).filter(x => x.fallo)); m.sAbajo = true; }
+        if (!m.sPend && igual()) { m[k] = (hilo ? r : slackUnir(m[k], r)).concat((m[k] || []).filter(x => x.fallo)); m.sAbajo = true; }
       } catch (e) {}
     }
     if (S.view === 'mensajes') renderSuave();
@@ -3286,6 +3314,7 @@ document.addEventListener('click', async e => {
   }
   if (a === 'slackEnviar') return slackEnviar(el);
   if (a === 'slackHilo') return abrirHiloSlack(+el.dataset.i);
+  if (a === 'sAnteriores') return slackAnteriores();
   if (a === 'slackSinHilo') { S.msg.hiloTs = null; S.msg.hiloMsgs = null; S.msg.rpSlack = ''; return recargarSlackVista(); }
   if (a === 'sReacMenu') { const box = $('#rm_' + el.dataset.i); if (!box) return; box.innerHTML = box.innerHTML ? '' : EMOJI_RAPIDOS.map(n => `<button class="btn sm" data-act="sReac" data-i="${el.dataset.i}" data-e="${n}" title=":${n}:">${EMOJI[n]}</button>`).join(''); return; }
   if (a === 'sReac') {

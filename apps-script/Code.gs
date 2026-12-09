@@ -1485,6 +1485,16 @@ function getSlackMensajes(canal) {
   return j.messages.reverse().map(function (m) { return slackMsg_(m, usuarios, yo); });
 }
 
+/** Mensajes más viejos de un chat (antes del ts dado), para ir viendo el historial hacia atrás. */
+function getSlackAnteriores(canal, antes) {
+  guard_();
+  if (!/^[A-Z0-9]{6,15}$/.test(String(canal || ''))) throw new Error('Chat inválido.');
+  if (!/^\d{9,11}(\.\d{1,6})?$/.test(String(antes || ''))) throw new Error('Fecha inválida.');
+  var usuarios = slackUsuarios_(), yo = slackYo_();
+  var j = slackGet_('conversations.history', { channel: canal, latest: String(antes), inclusive: false, limit: 60 });
+  return { msgs: (j.messages || []).reverse().map(function (m) { return slackMsg_(m, usuarios, yo); }), mas: !!j.has_more };
+}
+
 /** Marca el chat como leído en Slack (hasta el último mensaje), así deja de figurar como "sin leer". */
 function slackMarcarLeido_(canal, ts) {
   if (!ts) return;
