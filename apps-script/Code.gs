@@ -989,15 +989,26 @@ function getPulso(o) {
   var ids = (o.slack || []).filter(function (x) { return /^[A-Z0-9]{6,20}$/.test(String(x)); }).slice(0, 12);
   if (ids.length && props_().getProperty('SLACK_USER_TOKEN')) {
     try {
-      var usuarios = slackUsuarios_();
+      var usuarios = slackUsuarios_(), yoS = ''; try { yoS = slackYo_(); } catch (e) {}
       var resps = UrlFetchApp.fetchAll(ids.map(function (id) { return slack_('conversations.history', { channel: id, limit: 1 }); }));
       r.slack = {};
       ids.forEach(function (id, i) {
         var j = {}; try { j = JSON.parse(resps[i].getContentText()); } catch (e) {}
         var m = (j.messages || [])[0];
-        if (m) r.slack[id] = { texto: slackTexto_(m.text, usuarios).slice(0, 180), autor: usuarios[m.user] || m.username || '', uid: m.user || '', ts: m.ts };
+        if (m) r.slack[id] = { texto: slackTexto_(m.text, usuarios).slice(0, 180), autor: usuarios[m.user] || m.username || '', uid: m.user || '', ts: m.ts, mio: !!yoS && m.user === yoS };
       });
     } catch (e) { console.warn('Pulso Slack: ' + e); }
+  }
+  // Avisos en la computadora: qué mails llegaron (solo si cambió algo en Gmail) y qué pasó en Jira.
+  if (o.avisos) {
+    if (r.mail && o.mailAntes && r.mail !== String(o.mailAntes)) {
+      try {
+        r.mailNuevos = GmailApp.search('in:inbox is:unread newer_than:1d', 0, 8).map(function (t) {
+          return { id: t.getId(), de: String(t.getMessages().pop().getFrom() || '').replace(/\s*<[^>]*>\s*$/, '').replace(/"/g, '').trim(), asunto: enmascarar_(t.getFirstMessageSubject() || '(sin asunto)').slice(0, 140), fecha: t.getLastMessageDate().getTime() };
+        });
+      } catch (e) { console.warn('Pulso avisos mail: ' + e); }
+    }
+    if (+o.jiraDesde && props_().getProperty('JIRA_TOKEN')) { try { r.jira = jiraAvisos_(+o.jiraDesde); } catch (e) { console.warn('Pulso avisos Jira: ' + e); } }
   }
   return r;
 }
@@ -1823,6 +1834,60 @@ function getJira(modo) {
   var s = JSON.stringify(out);
   if (s.length < 95000) cache.put(ck, s, 60);
   return out;
+}
+
+/**
+ * Novedades de Jira para los avisos: tickets nuevos (de cualquier espacio que la app muestra) y cambios o
+ * comentarios de otras personas en tickets tuyos (asignados, creados por vos o que seguís).
+ * Usa minutos relativos (updated >= -5m) para no depender de la zona horaria de tu perfil de Jira.
+ */
+function jiraAvisos_(desde) {
+  desde = Math.max(+desde || 0, Date.now() - 3600000);
+  var min = Math.ceil((Date.now() - desde) / 60000) + 2;
+  var ocultos = jiraProyectos_().filter(function (x) { return JIRA_OCULTOS.test(x.name || ''); }).map(function (x) { return '"' + x.key + '"'; });
+  var jql = (ocultos.length ? 'project not in (' + ocultos.join(', ') + ') AND ' : '') +
+    '(created >= -' + min + 'm OR (updated >= -' + min + 'm AND (assignee = currentUser() OR reporter = currentUser() OR watcher = currentUser()))) ORDER BY updated DESC';
+  var yo = ''; try { yo = jiraMiId_(); } catch (e) {}
+  var j = jiraReq_('/rest/api/3/search/jql', 'post', { jql: jql, maxResults: 15, fields: ['summary', 'created', 'reporter', 'comment'], expand: 'changelog' });
+  var out = [];
+  (j.issues || []).forEach(function (i) {
+    var f = i.fields || {}, resumen = enmascarar_(f.summary || '').slice(0, 140), creado = Date.parse(f.created);
+    var rep = f.reporter || {};
+    if (creado >= desde - 60000) {
+      if (rep.accountId !== yo) out.push({ clave: i.key, resumen: resumen, tipo: 'nuevo', quien: rep.displayName || '', que: 'Ticket nuevo', t: creado });
+      return;
+    }
+    var ev = null;
+    ((i.changelog && i.changelog.histories) || []).forEach(function (h) {
+      var t = Date.parse(h.created), a = h.author || {};
+      if (t >= desde - 60000 && a.accountId !== yo && (!ev || t > ev.t)) {
+        var it = (h.items || [])[0] || {};
+        var que = it.field === 'status' ? 'Estado: ' + (it.toString || '') : it.field === 'assignee' ? 'Asignado a ' + (it.toString || 'nadie') : 'Cambió ' + (it.field || 'el ticket');
+        ev = { t: t, quien: a.displayName || '', que: que };
+      }
+    });
+    ((f.comment && f.comment.comments) || []).forEach(function (cm) {
+      var t = Date.parse(cm.created), a = cm.author || {};
+      if (t >= desde - 60000 && a.accountId !== yo && (!ev || t >= ev.t)) ev = { t: t, quien: a.displayName || '', que: 'Comentó: ' + enmascarar_(adfTexto_(cm.body)).replace(/\s+/g, ' ').slice(0, 120) };
+    });
+    if (ev) out.push({ clave: i.key, resumen: resumen, tipo: 'cambio', quien: ev.quien, que: ev.que, t: ev.t });
+  });
+  return out;
+}
+
+/** Busca mensajes en todo Slack (lo que tu usuario puede ver), del más nuevo al más viejo. */
+function buscarSlack(q) {
+  guard_();
+  q = String(q || '').trim().slice(0, 200);
+  if (!q) return [];
+  var usuarios = slackUsuarios_();
+  var j = slackGet_('search.messages', { query: q, sort: 'timestamp', sort_dir: 'desc', count: 40 });
+  return ((j.messages && j.messages.matches) || []).map(function (m) {
+    var ch = m.channel || {}, hilo = '', mt = /[?&]thread_ts=([\d.]+)/.exec(m.permalink || '');
+    if (mt && mt[1] !== m.ts) hilo = mt[1];
+    var nombre = ch.is_im ? (usuarios[ch.user] || usuarios[ch.name] || 'Mensaje directo') : ch.is_mpim ? 'Grupo' : (ch.name ? '#' + ch.name : '');
+    return { canal: ch.id || '', canalNombre: nombre, dm: !!ch.is_im, autor: usuarios[m.user] || m.username || '', texto: enmascarar_(slackTexto_(m.text, usuarios)).slice(0, 300), ts: m.ts, hilo: hilo };
+  }).filter(function (x) { return x.canal; });
 }
 
 /** Espacios de Jira que la app no muestra (pedido de Alex). Se comparan por nombre. */

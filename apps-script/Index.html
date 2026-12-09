@@ -535,6 +535,14 @@ kbd{font:600 10.5px/1 -apple-system,system-ui,sans-serif;padding:3px 5px;border-
 .reacmenu:empty{display:none}
 .reacmenu .btn{padding:0 8px;font-size:16px}
 .santes{text-align:center;margin:2px 0 10px}
+.bubble.marcado{background:var(--accent-soft);border-radius:12px;transition:background .4s}
+.pane mark{background:rgba(255,204,0,.45);color:inherit;border-radius:3px;padding:0 1px}
+#avbox{position:fixed;top:14px;right:14px;z-index:2000;display:flex;flex-direction:column;gap:8px;width:340px;max-width:calc(100vw - 28px);pointer-events:none}
+.avn{pointer-events:auto;display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border-radius:16px;background:var(--card,rgba(255,255,255,.92));backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);box-shadow:0 10px 34px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.08);cursor:pointer;animation:avEntra .35s cubic-bezier(.22,1,.36,1)}
+.avn .av{flex:none}.avn .t{font-weight:600;font-size:13.5px}.avn .s{font-size:12.5px;color:var(--text2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.avn .x{margin-left:auto;border:0;background:none;color:var(--text3);font-size:16px;cursor:pointer;line-height:1}
+.avn.sale{opacity:0;transform:translateX(30px);transition:all .25s}
+@keyframes avEntra{from{opacity:0;transform:translateY(-12px) scale(.97)}}
 .sephilo{font-size:12px;color:var(--text3);border-bottom:1px solid var(--sep);margin:4px 0 10px;padding-bottom:4px}
 .btn.rec{background:#ff3b30;color:#fff;border-color:transparent}
 .rec-t{font-size:12.5px;color:#ff3b30;font-variant-numeric:tabular-nums}
@@ -1009,7 +1017,8 @@ function abrirPersonalizar() {
 /* ───────────── Notificaciones (Inicio) ───────────── */
 async function cargarNotif(silencioso) {
   if (cargarNotif.on) return; cargarNotif.on = true;
-  try { const n = await api('getNotificaciones'), ant = JSON.stringify(S.notif); S.notif = n; notifSinLeidos(); const igual = silencioso && JSON.stringify(S.notif) === ant; renderNav(); if (S.view === 'inicio' && !igual) (silencioso ? renderSuave : render)(); }
+  try { const n = await api('getNotificaciones'), ant = JSON.stringify(S.notif); S.notif = n; notifSinLeidos();
+    if (avCfg().on && n.slack) { (n.slack.menciones || []).forEach(x => { if (+x.ts * 1000 > AV.desde && !avChatAbierto(x.canal)) avisar({ k: 's|' + x.canal + '|' + x.ts, origen: 'slack', titulo: (x.autor || 'Alguien') + ' te mencionó' + (x.canalNombre ? ' en ' + x.canalNombre : ''), cuerpo: x.texto, fn: () => x.canal ? abrirCanal(x.canal) : go('mensajes') }); }); (n.slack.dms || []).forEach(x => { if (+x.ts * 1000 > AV.desde && !avChatAbierto(x.canal)) avisar({ k: 's|' + x.canal + '|' + x.ts, origen: 'slack', titulo: x.nombre, cuerpo: (x.autor && x.tipo !== 'dm' ? x.autor + ': ' : '') + x.texto, fn: () => abrirCanal(x.canal) }); }); } const igual = silencioso && JSON.stringify(S.notif) === ant; renderNav(); if (S.view === 'inicio' && !igual) (silencioso ? renderSuave : render)(); }
   catch (e) { if (!silencioso) falla(e); if (!S.notif) { S.notif = { avisos: [], slack: null, vistoAvisos: 0, vistoSlack: 0, error: String(e.message || e) }; if (S.view === 'inicio') render(); } }
   finally { cargarNotif.on = false; }
 }
@@ -1335,19 +1344,27 @@ async function refrescoCanal() {
 }
 const PULSO = { mail: null, corriendo: false, t: 0, tSlack: 0, tNotif: Date.now() };
 async function pulso(forzar) {
-  if (PULSO.corriendo || !S.boot || document.visibilityState !== 'visible' || ocupado()) return;
-  const vivo = ['mensajes', 'inicio'].includes(S.view);
+  const avOn = avCfg().on, oculto = document.visibilityState !== 'visible';
+  if (PULSO.corriendo || !S.boot || ocupado()) return;
+  /* Con los avisos prendidos se sigue mirando aunque la pestaña no esté a la vista (una vez por minuto). */
+  if (oculto && !(avOn && Date.now() - PULSO.t >= 55000)) return;
+  const vivo = !oculto && ['mensajes', 'inicio'].includes(S.view);
   if (!forzar && !vivo && Date.now() - PULSO.t < 30000) return;
   PULSO.corriendo = true; PULSO.t = Date.now();
   try {
     const m = S.msg, enSlack = S.view === 'mensajes' && m.tab === 'slack';
     let ids = [];
-    if (S.boot.integraciones.slack && m.slack && m.slack.conversaciones && (vivo || forzar) && (forzar || Date.now() - PULSO.tSlack > (enSlack ? 19000 : 59000))) {
+    if (S.boot.integraciones.slack && m.slack && m.slack.conversaciones && (vivo || forzar || avOn) && (forzar || Date.now() - PULSO.tSlack > (enSlack ? 19000 : 50000))) {
       ids = m.slack.conversaciones.slice(0, 11).map(c => c.id);
       if (m.canal && !ids.includes(m.canal)) ids.push(m.canal);
       PULSO.tSlack = Date.now();
     }
-    const r = await api('getPulso', { slack: ids });
+    const cA = avCfg(), pideJira = avOn && cA.jira && S.boot.integraciones.jira && Date.now() - AV.jiraT > 50000;
+    const jiraDesde = pideJira ? AV.jiraUlt : 0, t0 = Date.now();
+    if (pideJira) AV.jiraT = t0;
+    const r = await api('getPulso', { slack: ids, avisos: avOn, mailAntes: PULSO.mail || '', jiraDesde });
+    if (pideJira && r.jira) { AV.jiraUlt = t0 - 30000; r.jira.forEach(j => avisar({ k: 'j|' + j.clave + '|' + j.t, origen: 'jira', titulo: j.clave + ' · ' + (j.tipo === 'nuevo' ? 'Ticket nuevo' : (j.quien || 'Cambio')), cuerpo: (j.tipo === 'nuevo' ? (j.quien ? j.quien + ': ' : '') : j.que + ' · ') + j.resumen, fn: () => { go('tickets'); abrirJira(j.clave); } })); }
+    if (avOn && r.mailNuevos) r.mailNuevos.filter(x => x.fecha > AV.desde).forEach(x => avisar({ k: 'm|' + x.id + '|' + x.fecha, origen: 'mail', titulo: 'Mail de ' + (x.de || 'alguien'), cuerpo: x.asunto, fn: () => abrirMail(x.id) }));
     let cambio = false;
     if (r.mail) {
       if (PULSO.mail && r.mail !== PULSO.mail) { cambio = true; if (m.gmail && !m.gmail.error) await cargarGmail(true); await refrescoHilo(); }
@@ -1355,16 +1372,101 @@ async function pulso(forzar) {
     }
     if (r.slack && m.slack && m.slack.conversaciones) {
       let mov = false;
-      m.slack.conversaciones.forEach(c => { const u = r.slack[c.id]; if (u && (!c.ultimo || u.ts !== c.ultimo.ts)) { c.ultimo = u; mov = true; } });
+      m.slack.conversaciones.forEach(c => { const u = r.slack[c.id]; if (u && (!c.ultimo || u.ts !== c.ultimo.ts)) { if (avOn) avSlack(c, u); c.ultimo = u; mov = true; } });
       if (mov) { m.slack.conversaciones.sort((a, b) => (b.prioritario - a.prioritario) || (b.ultimo.ts - a.ultimo.ts)); cambio = true; }
       const u = m.canal && r.slack[m.canal], L = m.canalMsgs;
-      if (enSlack && (m.hiloTs || (u && Array.isArray(L) && (!L.length || L[L.length - 1].ts !== u.ts)))) await refrescoCanal();
-      else if (mov && vivo) renderSuave();
+      if (enSlack && !oculto && (m.hiloTs || (u && Array.isArray(L) && (!L.length || L[L.length - 1].ts !== u.ts)))) await refrescoCanal();
+      else if (mov && (vivo || (S.view === 'mensajes' && !oculto))) renderSuave();
     }
     if (cambio || Date.now() - PULSO.tNotif > 60000) { PULSO.tNotif = Date.now(); cargarNotif(true); }
   } catch (e) {} finally { PULSO.corriendo = false; }
 }
 setInterval(pulso, 10000);
+
+/* ───────────── Avisos en la computadora (Slack, mail y Jira) ─────────────
+   Google no deja que una app de Apps Script pida permiso de notificaciones desde adentro de su marco.
+   Por eso se abre una ventanita propia (misma app, fuera del marco): ella tiene el permiso y muestra los avisos de Windows.
+   Si esa ventanita no está abierta, los avisos salen igual adentro de la app, arriba a la derecha, con sonido. */
+const AV = { w: null, vistos: new Set(), desde: Date.now(), jiraUlt: Date.now(), jiraT: 0 };
+const AV_DEF = { on: false, slack: true, mail: true, jira: true, sonido: true };
+function avCfg() { try { return Object.assign({}, AV_DEF, JSON.parse(localStorage.getItem('avisosPC') || '{}')); } catch (e) { return Object.assign({}, AV_DEF); } }
+function avGuardar(c) { try { localStorage.setItem('avisosPC', JSON.stringify(c)); } catch (e) {} }
+function avPermiso() { try { if (AV.w && AV.w.closed) { AV.w = null; localStorage.removeItem('avVentana'); } return AV.w && !AV.w.closed && AV.w.Notification ? AV.w.Notification.permission : ''; } catch (e) { return ''; } }
+const avListo = () => avPermiso() === 'granted';
+function avPintarVentana() {
+  const w = AV.w; if (!w || w.closed) return;
+  const d = w.document, p = avPermiso();
+  d.title = 'Avisos · Soporte IT';
+  d.body.innerHTML = `<div style="font:14px/1.45 -apple-system,'Segoe UI',sans-serif;padding:18px;color:#1d1d1f"><div style="font-weight:700;font-size:16px;margin-bottom:6px">🔔 Avisos de Soporte IT</div>${p === 'granted' ? '<div style="color:#1a7f37;font-weight:600">Avisos activados.</div><div style="color:#6e6e73;margin-top:6px">Dejá esta ventanita abierta (podés minimizarla). Si la cerrás, los avisos siguen solo adentro de la app.</div>' : p === 'denied' ? '<div style="color:#c62828;font-weight:600">Chrome tiene bloqueados los avisos.</div><div style="color:#6e6e73;margin-top:6px">Tocá el candado o el ícono de la izquierda de la barra de direcciones de esta ventana, poné Notificaciones en Permitir y volvé a abrir la ventanita desde la app.</div>' : '<div style="color:#6e6e73;margin-bottom:12px">Tocá el botón y elegí <b>Permitir</b> en el cartel de Chrome.</div><button id="perm" style="font:600 14px -apple-system,sans-serif;padding:9px 16px;border-radius:10px;border:0;background:#0071e3;color:#fff;cursor:pointer">Permitir avisos</button>'}</div>`;
+  const b = d.getElementById('perm');
+  if (b) b.onclick = () => { try { const r = w.Notification.requestPermission(() => {}); if (r && r.then) r.then(() => { avPintarVentana(); if (S.view === 'ajustes') render(); }); } catch (e) {} };
+}
+/* Abre (o recupera, si ya estaba abierta) la ventanita de avisos. Solo se puede desde un clic. */
+function avVentana() {
+  try {
+    const w = window.open('', 'avisos_soporte_it', 'width=380,height=230');
+    if (!w) return null;
+    AV.w = w; try { localStorage.setItem('avVentana', '1'); } catch (e) {}
+    if (!w.document.getElementById('avok')) { w.document.open(); w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Avisos · Soporte IT</title></head><body style="margin:0;background:#f5f5f7"><i id="avok"></i></body></html>'); w.document.close(); }
+    avPintarVentana();
+    return w;
+  } catch (e) { return null; }
+}
+function avActivar() {
+  const c = avCfg(); c.on = true; avGuardar(c); avSonido(true);
+  const w = avVentana();
+  if (!w) toast('Chrome bloqueó la ventanita: permití las ventanas emergentes para esta página');
+  render();
+}
+/* Si la app se recarga, al primer clic se recupera la ventanita que ya estaba abierta (no abre otra si la cerraste). */
+document.addEventListener('pointerdown', () => {
+  if (!avCfg().on || avListo() || AV.reintento || localStorage.getItem('avVentana') !== '1') return; AV.reintento = true;
+  try { const w = window.open('', 'avisos_soporte_it', 'width=380,height=230'); if (w && w.document.getElementById('avok')) { AV.w = w; avPintarVentana(); } else { if (w) w.close(); localStorage.removeItem('avVentana'); } } catch (e) {}
+}, true);
+let AV_AC = null;
+function avSonido(soloPreparar) {
+  try {
+    AV_AC = AV_AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AV_AC.state === 'suspended') AV_AC.resume();
+    if (soloPreparar) return;
+    const t = AV_AC.currentTime;
+    [[880, 0], [1320, 0.12]].forEach(([f, d]) => { const o = AV_AC.createOscillator(), g = AV_AC.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.18, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.28); o.connect(g); g.connect(AV_AC.destination); o.start(t + d); o.stop(t + d + 0.3); });
+  } catch (e) {}
+}
+document.addEventListener('pointerdown', () => { if (avCfg().on) avSonido(true); }, { once: true, capture: true });
+const AV_ICO = { slack: ['#4a154b', 'S'], mail: ['#ea4335', 'M'], jira: ['#1868db', 'J'], prueba: ['#0071e3', '🔔'] };
+function avBanner(x) {
+  let box = $('#avbox'); if (!box) { box = document.createElement('div'); box.id = 'avbox'; document.body.appendChild(box); }
+  const el = document.createElement('div'), [bg, l] = AV_ICO[x.origen] || AV_ICO.prueba;
+  el.className = 'avn';
+  el.innerHTML = `<div class="av" style="background:${bg}">${esc(l)}</div><div style="min-width:0;flex:1"><div class="t">${esc(x.titulo)}</div><div class="s">${esc(x.cuerpo)}</div></div><button class="x" title="Cerrar">×</button>`;
+  const sacar = () => { el.classList.add('sale'); setTimeout(() => el.remove(), 260); };
+  el.addEventListener('click', e => { sacar(); if (!e.target.classList.contains('x')) x.fn(); });
+  box.prepend(el); while (box.children.length > 4) box.lastChild.remove();
+  setTimeout(sacar, 9000);
+}
+/* Un aviso: en Windows si la ventanita tiene permiso y no estás mirando la app; si no, adentro de la app. */
+function avisar(x, forzar) {
+  const c = avCfg();
+  if (!forzar && (!c.on || (x.origen in c && !c[x.origen]) || AV.vistos.has(x.k))) return;
+  AV.vistos.add(x.k);
+  const mirando = document.visibilityState === 'visible' && document.hasFocus();
+  if (c.sonido) avSonido();
+  if (avListo() && (!mirando || forzar)) {
+    try {
+      const n = new AV.w.Notification(x.titulo, { body: x.cuerpo, tag: x.k, silent: !!c.sonido });
+      n.onclick = () => { try { top.focus(); } catch (e) {} try { window.focus(); } catch (e) {} n.close(); x.fn(); };
+      if (!forzar) return;
+    } catch (e) {}
+  }
+  if (document.visibilityState === 'visible') avBanner(x);
+}
+/* ¿Es el chat que tenés abierto y a la vista? Entonces no hace falta avisar. */
+const avChatAbierto = id => document.visibilityState === 'visible' && document.hasFocus() && S.view === 'mensajes' && S.msg.tab === 'slack' && S.msg.canal === id;
+function avSlack(conv, u) {
+  if (!u || u.mio || +u.ts * 1000 <= AV.desde || avChatAbierto(conv.id)) return;
+  avisar({ k: 's|' + conv.id + '|' + u.ts, origen: 'slack', titulo: conv.tipo === 'dm' ? (u.autor || conv.nombre) : (u.autor ? u.autor + ' en ' : '') + conv.nombre, cuerpo: u.texto || 'Mensaje nuevo', fn: () => abrirCanal(conv.id) });
+}
 /* Con un chat de Slack abierto y a la vista, cada 5 s se fija solo en ese chat si hay mensajes nuevos. */
 const CHAT = { corriendo: false };
 async function pulsoChat() {
@@ -1525,7 +1627,12 @@ function vMensajes() {
       if (!m.slack) after(() => cargarSlack());
       const L = m.slack ? m.slack.conversaciones : null;
       const grupos = L ? [['Canales de soporte', L.filter(c => c.prioritario)], ['Mensajes directos y grupos', L.filter(c => !c.prioritario && (c.tipo === 'dm' || c.tipo === 'grupo'))], ['Otros canales', L.filter(c => !c.prioritario && (c.tipo === 'canal' || c.tipo === 'privado'))]] : [];
-      body = `<div class="split"><div class="card pane" style="padding:14px 12px"><div style="margin:0 4px 6px"><button class="btn sm" style="width:100%;justify-content:center" data-act="slackNuevoDM">${ic('pen')} Mensaje nuevo a alguien</button></div>${L ? grupos.filter(g => g[1].length).map(([n, cs]) => `<div style="font-size:12px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;margin:10px 6px 4px">${n}</div>` + cs.map(c => `<div class="row" data-canal="${esc(c.id)}" style="${m.canal === c.id ? 'background:var(--accent-soft)' : ''}"><div class="av" style="background:${c.tipo === 'dm' ? AVC[c.nombre.length % AVC.length] : '#4a154b'}">${c.tipo === 'dm' ? esc((c.nombre[0] || '?').toUpperCase()) : c.tipo === 'grupo' ? '👥' : '#'}</div><div class="main"><div style="display:flex;gap:8px"><div class="t" style="flex:1">${esc(c.nombre)}</div><div class="r">${fmtRel(new Date(c.ultimo.ts * 1000).toISOString())}</div></div><div class="s">${esc(c.ultimo.autor ? c.ultimo.autor + ': ' : '')}${esc(c.ultimo.texto)}</div></div></div>`).join('')).join('') + (m.slack.error ? `<div class="empty">${esc(m.slack.error)}</div>` : '') : '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'}</div>
+      const sq = m.sq || '', sqN = normU(sq);
+      const gruposF = sq ? grupos.map(([n, cs]) => [n, cs.filter(c => normU(c.nombre).includes(sqN))]) : grupos;
+      const buscador = `<div class="mtools" style="margin:0 4px 6px"><div class="search">${ic('search')}<input id="slackq" placeholder="Buscar chats o mensajes (Enter)" value="${esc(sq)}" autocomplete="off">${sq ? `<button class="btn ghost sm" data-act="slackqLimpiar" title="Limpiar búsqueda">${ic('close', 2.2)}</button>` : ''}</div></div>`;
+      const resBusq = !m.sRes ? '' : m.sRes === 'cargando' ? '<div class="skel"></div><div class="skel"></div>' : m.sRes.error ? `<div class="empty">${esc(m.sRes.error)}</div>` : `<div style="font-size:12px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;margin:10px 6px 4px">Mensajes con "${esc(m.sResQ)}"</div>` + (m.sRes.length ? m.sRes.map((x, i) => `<div class="row" data-act="slackIrRes" data-i="${i}"><div class="av" style="background:${x.dm ? AVC[(x.canalNombre || '').length % AVC.length] : '#4a154b'}">${x.dm ? esc((x.canalNombre[0] || '?').toUpperCase()) : '#'}</div><div class="main"><div style="display:flex;gap:8px"><div class="t" style="flex:1">${esc(x.canalNombre)}</div><div class="r">${fmtRel(new Date(x.ts * 1000).toISOString())}</div></div><div class="s">${esc(x.autor ? x.autor + ': ' : '')}${resaltar(x.texto, m.sResQ)}</div></div></div>`).join('') : '<div class="empty">No encontré mensajes con eso.</div>');
+      const sinChats = sq && L && !gruposF.some(g => g[1].length) && !m.sRes ? `<div class="empty">Ningún chat se llama así.<br>Apretá Enter para buscar "${esc(sq)}" dentro de los mensajes.</div>` : '';
+      body = `<div class="split"><div class="card pane" style="padding:14px 12px"><div style="margin:0 4px 6px"><button class="btn sm" style="width:100%;justify-content:center" data-act="slackNuevoDM">${ic('pen')} Mensaje nuevo a alguien</button></div>${buscador}${resBusq}${sinChats}${L ? gruposF.filter(g => g[1].length).map(([n, cs]) => `<div style="font-size:12px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;margin:10px 6px 4px">${n}</div>` + cs.map(c => `<div class="row" data-canal="${esc(c.id)}" style="${m.canal === c.id ? 'background:var(--accent-soft)' : ''}"><div class="av" style="background:${c.tipo === 'dm' ? AVC[c.nombre.length % AVC.length] : '#4a154b'}">${c.tipo === 'dm' ? esc((c.nombre[0] || '?').toUpperCase()) : c.tipo === 'grupo' ? '👥' : '#'}</div><div class="main"><div style="display:flex;gap:8px"><div class="t" style="flex:1">${esc(c.nombre)}</div><div class="r">${fmtRel(new Date(c.ultimo.ts * 1000).toISOString())}</div></div><div class="s">${esc(c.ultimo.autor ? c.ultimo.autor + ': ' : '')}${esc(c.ultimo.texto)}</div></div></div>`).join('')).join('') + (m.slack.error ? `<div class="empty">${esc(m.slack.error)}</div>` : '') : '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'}</div>
         <div class="card pane${m.canal ? ' conv' : ''}">${m.canal ? canalHtml() : `<div class="empty" style="padding-top:120px"><b>Elegí una conversación</b>Podés responder en el canal o en un hilo, o convertir un mensaje en ticket.</div>`}</div></div>`;
     }
   } else {
@@ -1801,6 +1908,35 @@ function slackMsgHtml(x, i, enHilo) {
   return `<div class="bubble"${x.pendiente ? ' style="opacity:.55"' : ''}>${av(x.autor)}<div class="c"><div class="msg" style="padding:0;border:0"><div class="h"><b>${esc(x.autor)}</b><span>${x.pendiente ? 'Enviando…' : x.fallo ? '<span style="color:var(--crit)">No se envió</span>' : new Date(x.ts * 1000).toLocaleString('es-UY', { dateStyle: 'short', timeStyle: 'short' })}</span>${x.editado ? '<span style="color:var(--text3);font-size:11px">(editado)</span>' : ''}</div><div class="b">${esc(x.texto)}</div>${arch ? `<div class="adjs">${arch}</div>` : ''}${reacs || (!enHilo && x.respuestas) ? `<div class="adjs">${reacs}${!enHilo && x.respuestas ? `<button class="chip acc adj" data-act="slackHilo" data-i="${i}">${x.respuestas} respuesta${x.respuestas > 1 ? 's' : ''} · ver hilo</button>` : ''}</div>` : ''}<div class="reacmenu" id="rm_${i}"></div></div></div>${espera ? '' : acc}</div>`;
 }
 const slackLista = () => S.msg.hiloTs ? S.msg.hiloMsgs : S.msg.canalMsgs;
+/* Resalta lo buscado dentro de un texto (ya escapado). */
+function resaltar(t, q) {
+  const h = esc(t), w = String(q || '').trim().split(/\s+/).filter(x => x.length > 1 && !/^(from|in|to|before|after|on|has|is):/i.test(x)).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return w.length ? h.replace(new RegExp('(' + w.map(x => esc(x)).join('|') + ')', 'gi'), '<mark>$1</mark>') : h;
+}
+async function slackBuscar(q) {
+  const m = S.msg; q = String(q || '').trim(); m.sq = q;
+  if (!q) { m.sRes = null; return renderSuave(); }
+  m.sRes = 'cargando'; m.sResQ = q; renderSuave();
+  try { const r = await api('buscarSlack', q); if (m.sResQ === q) m.sRes = r; }
+  catch (er) { if (m.sResQ === q) m.sRes = { error: String(er.message || er).replace(/^Slack search\.messages: missing_scope$/, 'Para buscar mensajes falta el permiso search:read en la app de Slack.') }; }
+  if (S.view === 'mensajes' && m.tab === 'slack') renderSuave();
+}
+/* Abre el chat del resultado y va hasta ese mensaje (cargando historial si hace falta). */
+async function slackIrResultado(i) {
+  const m = S.msg, x = Array.isArray(m.sRes) && m.sRes[i]; if (!x) return;
+  await abrirCanal(x.canal); if (m.canal !== x.canal) return;
+  const obj = +(x.hilo || x.ts);
+  for (let v = 0; v < 8 && Array.isArray(m.canalMsgs) && m.canalMsgs.length && +m.canalMsgs[0].ts > obj && m.sSinMas !== x.canal; v++) { await slackAnteriores(); if (m.canal !== x.canal) return; }
+  if (x.hilo) { const raiz = (m.canalMsgs || []).findIndex(y => String(y.ts) === String(x.hilo)); if (raiz >= 0) { m.sMarca = String(x.ts); return abrirHiloSlack(raiz); } }
+  m.sMarca = String(x.ts); slackMarcar();
+}
+/* Lleva a la vista y pinta un momento el mensaje encontrado. */
+function slackMarcar() {
+  const m = S.msg, L = slackLista(); if (!m.sMarca || !Array.isArray(L)) return;
+  const i = L.findIndex(y => String(y.ts) === m.sMarca), b = i >= 0 && document.querySelectorAll('#main .conv-body .bubble')[i];
+  m.sMarca = null; if (!b) return toast('Ese mensaje es más viejo de lo que se pudo cargar');
+  b.scrollIntoView({ block: 'center' }); b.classList.add('marcado'); setTimeout(() => b.classList.remove('marcado'), 2600);
+}
 /* Al refrescar un chat llegan solo los últimos mensajes: se conservan los más viejos que ya habías cargado. */
 function slackUnir(viejos, nuevos) {
   if (!Array.isArray(viejos) || !Array.isArray(nuevos) || !nuevos.length) return nuevos;
@@ -1841,7 +1977,7 @@ async function abrirHiloSlack(i) {
   const m = S.msg, x = m.canalMsgs[i];
   m.hiloTs = x.hilo || x.ts; m.hiloAutor = x.autor; m.hiloMsgs = null; m.rpSlack = ''; render();
   try { m.hiloMsgs = await api('getSlackHilo', m.canal, m.hiloTs); } catch (er) { falla(er); m.hiloMsgs = [x]; }
-  m.sAbajo = true; m.sEntra = true; render(); const t = $('#rp_slack'); if (t) t.focus({ preventScroll: true });
+  m.sAbajo = !m.sMarca; m.sEntra = true; render(); if (m.sMarca) return slackMarcar(); const t = $('#rp_slack'); if (t) t.focus({ preventScroll: true });
 }
 async function recargarSlackVista() {
   const m = S.msg;
@@ -2914,7 +3050,14 @@ function vAjustes() {
   if (S.firma === undefined) firmaHtml();
   const g = S.boot.integraciones;
   const card = (color, letra, nombre, ok, desc, extra) => `<div class="card"><div class="integ"><div class="ic" style="background:${color}">${letra}</div><div style="flex:1"><h3>${nombre} ${ok ? '<span class="chip ok">Conectado</span>' : '<span class="chip">Sin conectar</span>'}</h3><div class="cap" style="margin-bottom:12px">${desc}</div>${extra || ''}</div></div></div>`;
+  const ac = avCfg(), perm = avPermiso();
+  const opc = (k, n) => `<label style="display:flex;gap:8px;align-items:center;margin:4px 0;cursor:pointer"><input type="checkbox" data-act="avOpc" data-k="${k}"${ac[k] ? ' checked' : ''}> ${n}</label>`;
+  const avisosCard = `<div class="card span2"><div class="integ"><div class="ic" style="background:#ff9500">${ic('bell', 2).replace('<svg', '<svg width="20" height="20"')}</div><div style="flex:1"><h3>Avisos en la computadora ${ac.on ? (perm === 'granted' ? '<span class="chip ok">Activos en Windows</span>' : '<span class="chip">Solo adentro de la app</span>') : '<span class="chip">Apagados</span>'}</h3>
+    <div class="cap" style="margin-bottom:10px">Te avisa con un cartel de Windows cuando te escriben en Slack, te mencionan, llega un mail o pasa algo en Jira. La app tiene que quedar abierta en una pestaña (puede estar atrás). Google no deja pedir el permiso desde adentro de la app, así que se abre una ventanita chica de avisos: dejala abierta o minimizada.${ac.on && perm !== 'granted' ? ' <b>Ahora la ventanita no está abierta o no tiene permiso:</b> los avisos salen solo adentro de la app, con sonido.' : ''}</div>
+    <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:10px">${opc('slack', 'Slack')}${opc('mail', 'Mail')}${opc('jira', 'Jira')}${opc('sonido', 'Sonido')}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${ac.on ? `<button class="btn sm pri" data-act="avActivar">${perm === 'granted' ? 'Mostrar ventanita' : 'Abrir ventanita de avisos'}</button><button class="btn sm" data-act="avProbar">Probar un aviso</button><button class="btn sm" data-act="avApagar">Apagar avisos</button>` : '<button class="btn sm pri" data-act="avActivar">Activar avisos</button>'}</div></div></div></div>`;
   return head('Ajustes', 'Integraciones y seguridad') + `<div class="grid g2">
+    ${avisosCard}
     ${card('#ea4335', 'M', 'Gmail', true, 'Usa la cuenta con la que desplegaste la app. Leés y respondés desde acá.', `<div class="f"><label>Búsqueda para el filtro "Soporte"</label><input id="aj_gq" value="${esc(g.gmailQuerySoporte)}"></div><div class="f"><label>Firma propia (opcional)</label><textarea id="aj_fi" placeholder="Vacío = usa tu firma de Gmail automáticamente">${esc(S.firma && S.firma.manual ? S.firma.texto : '')}</textarea></div>`)}
     ${card('#4a154b', 'S', 'Slack', g.slack, 'Token de usuario (xoxp-) de una app interna con permisos de lectura y chat:write. Se guarda en el servidor y nunca vuelve al navegador.', `<div class="f"><label>${g.slack ? 'Reemplazar token' : 'User OAuth Token'}</label><input id="aj_st" type="password" autocomplete="off" placeholder="xoxp-…"></div><div class="f"><label>Canales de soporte (separados por coma)</label><input id="aj_sc" value="${esc(g.slackCanales)}"></div>${g.slack ? '<button class="btn sm danger" data-act="quitarSlack">Desconectar Slack</button>' : ''}`)}
     ${card('#1868db', 'J', 'Jira', g.jira, 'Jira Cloud con tu mail y un token de API personal (id.atlassian.com → Seguridad → Tokens de API). Lee los tickets de todos los espacios y te deja trabajarlos con tu usuario.', `<div class="f"><label>URL de Jira</label><input id="aj_jb" value="${esc(g.jiraBase || '')}" placeholder="https:\/\/tuempresa.atlassian.net"></div><div class="f2"><div class="f"><label>Mail de Atlassian</label><input id="aj_je" value="${esc(g.jiraEmail || '')}"></div><div class="f"><label>${g.jira ? 'Reemplazar token' : 'Token de API'}</label><input id="aj_jt" type="password" autocomplete="off"></div></div><div class="f"><label>Filtro extra (opcional)</label><input id="aj_jq" value="${esc(g.jiraJql || '')}" placeholder="Vacío = todos los espacios. Ej.: project in (SOP, SEG)"><div class="cap">La app ya muestra todos los espacios. Usalo solo si querés dejar algunos afuera.</div></div>${g.jira ? '<button class="btn sm danger" data-act="quitarJira">Desconectar Jira</button>' : ''}`)}
@@ -2948,6 +3091,8 @@ document.addEventListener('input', e => { if (e.target.closest && e.target.close
 $('#veil').addEventListener('click', e => { if (e.target.id !== 'veil') return; if (sheetConCampos()) return avisoSheet('Para cerrar usá la × o Cancelar'); cerrarSheet(); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { const b = { rp_mail: '[data-act="mailResp"]:not([data-borrador])', rp_slack: '[data-act="slackEnviar"]', rp_jira: '[data-jx="comentar"]' }[e.target.id]; if (b) { e.preventDefault(); const x = $(b); if (x) x.click(); return; } }
+  if (e.key === 'Enter' && e.target.id === 'slackq') { e.preventDefault(); return slackBuscar(e.target.value); }
+  if (e.key === 'Escape' && e.target.id === 'slackq' && e.target.value) { e.preventDefault(); S.msg.sq = ''; S.msg.sRes = null; return renderSuave(); }
   if (e.key === 'Enter' && e.target.id === 'gmailq') { e.preventDefault(); S.msg.gq = e.target.value.trim(); S.msg.gmail = null; S.msg.hilo = null; S.msg.hiloId = null; return render(); }
   if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) { e.preventDefault(); return PAL.abierto ? cerrarBuscador() : abrirBuscador(); }
   if (e.key === 'Escape') { if (S.sheetSucio && $('#veil').classList.contains('on') && sheetConCampos()) avisoSheet('Tenés cambios sin guardar: cerralo con la × o Cancelar'); else cerrarSheet(); } if (e.key === 'n' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); nuevoTicket(); } });
@@ -3097,6 +3242,12 @@ document.addEventListener('click', async e => {
   if (a === 'slackEnviar') return slackEnviar(el);
   if (a === 'slackHilo') return abrirHiloSlack(+el.dataset.i);
   if (a === 'sAnteriores') return slackAnteriores();
+  if (a === 'slackqLimpiar') { S.msg.sq = ''; S.msg.sRes = null; return renderSuave(); }
+  if (a === 'slackIrRes') return slackIrResultado(+el.dataset.i);
+  if (a === 'avActivar') return avActivar();
+  if (a === 'avApagar') { const c = avCfg(); c.on = false; avGuardar(c); toast('Avisos apagados'); return render(); }
+  if (a === 'avProbar') return avisar({ k: 'prueba|' + Date.now(), origen: 'prueba', titulo: 'Soporte IT', cuerpo: 'Así te van a llegar los avisos de Slack, mail y Jira.', fn: () => {} }, true);
+  if (a === 'avOpc') { const c = avCfg(); c[el.dataset.k] = !c[el.dataset.k]; avGuardar(c); return render(); }
   if (a === 'slackSinHilo') { S.msg.hiloTs = null; S.msg.hiloMsgs = null; S.msg.rpSlack = ''; return recargarSlackVista(); }
   if (a === 'sReacMenu') { const box = $('#rm_' + el.dataset.i); if (!box) return; box.innerHTML = box.innerHTML ? '' : EMOJI_RAPIDOS.map(n => `<button class="btn sm" data-act="sReac" data-i="${el.dataset.i}" data-e="${n}" title=":${n}:">${EMOJI[n]}</button>`).join(''); return; }
   if (a === 'sReac') {
@@ -3195,6 +3346,7 @@ let tq;
 document.addEventListener('input', e => {
   if (e.target.id === 'rp_mail') { S.msg.rpMail = e.target.value; const c = e.target.closest('.composer'); if (c) c.classList.toggle('lleno', !!e.target.value); }
   if (e.target.id === 'rp_slack') S.msg.rpSlack = e.target.value;
+  if (e.target.id === 'slackq') { S.msg.sq = e.target.value; if (S.msg.sRes && S.msg.sResQ !== e.target.value.trim()) S.msg.sRes = null; renderSuave(); }
   if (e.target.id === 'rp_cc') S.msg.rp.cc = e.target.value;
   if (e.target.id === 'rp_para') S.msg.rp.para = e.target.value;
   if (S.jf) { if (e.target.id === 'jf_res') S.jf.resumen = e.target.value; if (e.target.id === 'jf_desc') S.jf.desc = e.target.value; if (e.target.id === 'jf_sol') S.jf.sol = e.target.value; if (e.target.dataset.jcampo) S.jf.extra[e.target.dataset.jcampo] = e.target.value; }
