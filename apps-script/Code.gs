@@ -282,9 +282,10 @@ function leerPersonas_() {
 function guardarPersona(p) {
   guard_();
   var sh = hoja_(datosSS_(), 'Personas', CONFIG.PERSONAS_COLUMNAS);
-  var fila = [p.usuario, p.alias || '', p.sector || '', p.empresa || '', p.email || '', p.activo === false ? 'no' : 'sí'];
+  var inactivo = p.activo === false || /^no$/i.test(String(p.activo || '').trim());
+  var fila = [p.usuario, p.alias || '', p.sector || '', p.empresa || '', p.email || '', inactivo ? 'no' : 'sí'];
   if (p.fila) sh.getRange(p.fila, 1, 1, fila.length).setValues([fila]); else sh.appendRow(fila);
-  historial_('Persona', p.fila ? 'editar' : 'crear', p.usuario, p.sector);
+  historial_('Persona', p.fila ? 'editar' : 'crear', p.usuario, [p.sector, p.empresa, inactivo ? 'inactiva' : ''].filter(String).join(' · '));
   return leerPersonas_();
 }
 

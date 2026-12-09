@@ -723,7 +723,7 @@ window.__avisos = { configurado: true, url: '#', puedePublicar: true, visto: 0, 
     ],
     Formulario: { url: '#', items: [
       { clave: 'F-1', fila: 15, marca: new Date(now - 2 * 864e5).toISOString(), nombre: 'Lucía Pereyra', ingreso: iso(5), ingresoTexto: '', sector: 'Backoffice', superior: 'Responsable Backoffice', solicitante: 'jefa@empresa-demo.com', cuentas: 'Google ACME, AD ACME', empresa: 'ACME',
-        campos: [['Dirección de correo electrónico', 'jefa@empresa-demo.com'], ['Nombre y Apellido', 'Lucía Pereyra'], ['Fecha de ingreso', iso(5)], ['Sector', 'Backoffice'], ['Grupos de Google (si aplica)', 'operaciones@demo'], ['Permisos a carpetas de red (si aplica)', 'Z:\\BACKOFFICE'], ['Cuentas', 'Google ACME, AD ACME'], ['Equipamiento', 'Laptop y monitor']] },
+        campos: [['Dirección de correo electrónico', 'jefa@empresa-demo.com'], ['Nombre y Apellido', 'Lucía Pereyra'], ['Fecha de ingreso', iso(5)], ['Sector', 'Backoffice'], ['Grupos de Google (si aplica)', 'operaciones@demo'], ['Permisos a carpetas de red (si aplica)', 'Z:\\BACKOFFICE'], ['Cuentas', 'Google ACME, AD ACME'], ['Equipamiento', 'Laptop y monitor'], ['Aplicaciones', 'Sistema de cotizaciones, Terminal de mercado'], ['Grupos de Google ACME2 (si aplica)', 'No']] },
       { clave: 'F-2', fila: 14, marca: new Date(now - 4 * 864e5).toISOString(), nombre: 'Ignacio Techera', ingreso: iso(-2), ingresoTexto: '', sector: 'Comercial', superior: '', solicitante: '', cuentas: 'Google ACME', empresa: 'ACME', campos: [['Nombre y Apellido', 'Ignacio Techera']] },
       { clave: 'F-3', fila: 13, marca: new Date(now - 200 * 864e5).toISOString(), nombre: 'Persona Vieja', ingreso: '', ingresoTexto: '01/09', sector: 'Mesa', superior: '', solicitante: '', cuentas: 'Google ACME2', empresa: 'ACME SUR', campos: [['Nombre y Apellido', 'Persona Vieja']] },
     ] },
@@ -948,7 +948,7 @@ const S = {
   st: { anio: String(new Date().getFullYear()), empresa: 'todas' },
   msg: { tab: 'gmail', gfiltro: 'todos', gmail: null, hilo: null, hiloId: null, slack: null, canal: null, canalMsgs: null, rpMail: '', rpSlack: '', hiloTs: null, hiloAutor: '', hiloMsgs: null, sAdj: [], grabando: null, gq: '', rp: { cc: '', cco: '', verCc: false, adj: [] }, etiquetas: null, plantillas: null },
   inv: null, invQ: '', invTipo: 'todos', invEstado: 'todos', invVista: 'stock', stock: null, stockQ: '',
-  licQ: '', licProd: 'todos', instr: null, instrQ: '', sugKey: null, perQ: '', tablas: {}, col: null, venFiltro: '90', prestFiltro: 'activos', altasFiltro: 'curso', jira: null, jiraFiltro: 'abiertos',
+  licQ: '', licProd: 'todos', instr: null, instrQ: '', sugKey: null, perQ: '', perSect: 'todos', perEmp: 'todas', perEst: 'activos', perVista: 'area', tablas: {}, col: null, venFiltro: '90', prestFiltro: 'activos', altasFiltro: 'curso', jira: null, jiraFiltro: 'abiertos',
   notif: null, nf: 'todo', av: null,
   cal: { mes: new Date().toISOString().slice(0, 7), data: null, clave: null, cargando: null, error: '', ver: 'todos' }, agenda: null,
 };
@@ -2680,6 +2680,56 @@ const pasosDe = r => String(r.Pasos || '').split(',').filter(Boolean);
 const normN = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[._]/g, ' ').replace(/\s+/g, ' ').trim();
 const formItems = () => (S.col && S.col.Formulario && S.col.Formulario.items) || [];
 const mismaPersona = (persona, nombre) => { const p = normN(persona).split(' ').filter(Boolean), n = normN(nombre).split(' '); return p.length > 0 && p.every(x => n.includes(x)); };
+/* Checklist del alta armado con lo que pide el formulario: solo las cuentas, grupos, carpetas, accesos, equipos y programas que figuran ahí. */
+const vacioForm = v => !String(v || '').trim() || /^(no|ninguno|ninguna|ningun|n\/a|na|-|no aplica|no corresponde)\.?$/i.test(String(v).trim());
+const campoForm = (f, rx, no) => { const c = (f.campos || []).find(([l]) => rx.test(l) && !(no && no.test(l))); return c && !vacioForm(c[1]) ? c[1] : ''; };
+function pasosForm(f) {
+  const out = [], vistos = new Set(), add = (k, l) => { if (!vistos.has(k)) { vistos.add(k); out.push([k, l]); } };
+  const G = (f.campos || []).filter(([l]) => /grupo/i.test(l));
+  const gruposA = (G.find(([l]) => /acme/i.test(l)) || G.find(([l]) => !/\bglt/i.test(l)) || [])[1] || '';
+  const gruposB = (G.find(([l]) => /\bglt/i.test(l) && !/acme/i.test(l)) || (G.length > 1 ? G[1] : []))[1] || '';
+  let google = false;
+  String(f.cuentas || '').split(/\s*[,;\n]\s*/).filter(x => !vacioForm(x)).forEach(c => {
+    const emp = /\bglt/i.test(c) && !/acme/i.test(c) ? 'ACME2' : 'ACME', e = emp.toLowerCase();
+    if (/\bad\b|active/i.test(c)) add('ad-' + e, emp === 'ACME2' ? 'Usuario en el AD ACME2 (lo hacés vos a mano)' : 'Usuario en el AD ACME');
+    else if (/google|gmail|workspace|correo|mail/i.test(c)) {
+      google = true; add('gw-' + e, 'Cuenta de Google ' + emp);
+      const g = emp === 'ACME2' ? gruposB : gruposA; if (!vacioForm(g)) add('grupos-' + e, `Grupos de Google ${emp}: ${g}`);
+    } else add('cta-' + normN(c).replace(/[^a-z0-9]+/g, '-').slice(0, 30), 'Cuenta: ' + c);
+  });
+  if (!out.length) add('cuentas', 'Crear las cuentas (el formulario no dice cuáles)');
+  const carp = campoForm(f, /carpeta/i), acc = campoForm(f, /acceso/i, /^cuentas?\b|carpeta/i), eq = campoForm(f, /equipa|equipo|hardware/i), apps = campoForm(f, /aplicaci|programa|software/i);
+  if (carp) add('carpetas', 'Permisos de carpetas de red: ' + carp);
+  if (acc) add('accesos', 'Accesos: ' + acc);
+  if (eq) add('equipo', `Equipamiento: ${eq} (y registrarlo en el inventario)`);
+  if (apps) add('apps', 'Instalar: ' + apps);
+  if (google) { add('firma', 'Firma de mail'); add('2fa', 'Verificación en dos pasos activada'); }
+  add('bienvenida', 'Hoja de bienvenida con su usuario y accesos');
+  return out;
+}
+function pasosAlta(r) {
+  if (r.Tipo === 'Baja') return PASOS.Baja;
+  const f = r.Formulario && formItems().find(x => x.clave === r.Formulario);
+  return f ? pasosForm(f) : PASOS.Alta;
+}
+const avance = r => { const pasos = pasosAlta(r), ks = new Set(pasos.map(x => x[0])), hechos = pasosDe(r).filter(k => ks.has(k)); return { pasos, hechos, tot: pasos.length, h: hechos.length }; };
+/* Al terminar un alta la persona entra a Personas con su sector y empresa; al terminar una baja queda inactiva. */
+const mismoNombre = (a, b) => { const A = normN(a).split(' ').filter(Boolean), B = normN(b).split(' ').filter(Boolean); if (!A.length || !B.length) return false; if (A.join(' ') === B.join(' ')) return true; if (A.length < 2 || B.length < 2) return false; return A.every(x => B.includes(x)) || B.every(x => A.includes(x)); };
+const personaDe = nombre => (S.boot.personas || []).find(p => mismoNombre(p.usuario, nombre) || String(p.alias || '').split(',').some(a => a.trim() && mismoNombre(a, nombre)));
+/* "Backoffice" del formulario = "Back office" de Personas: usa el nombre de sector que ya existe. */
+const sectorCanon = s => { const k = normN(s).replace(/[^a-z0-9]/g, ''); if (!k) return ''; const ex = (S.boot.personas || []).map(p => p.sector).find(x => x && normN(x).replace(/[^a-z0-9]/g, '') === k); return ex || String(s).trim(); };
+async function personaDesdeAlta(r) {
+  if (!r || !r.Persona) return;
+  const baja = r.Tipo === 'Baja', p = personaDe(r.Persona);
+  const nuevo = Object.assign({ usuario: r.Persona, alias: '', sector: '', empresa: '', email: '' }, p || {},
+    baja ? { activo: 'no' } : { sector: sectorCanon(r.Sector) || (p && p.sector) || '', empresa: r.Empresa || (p && p.empresa) || '', activo: 'sí' });
+  if (baja && !p) Object.assign(nuevo, { sector: r.Sector || '', empresa: r.Empresa || '' });
+  try {
+    S.boot.personas = await api('guardarPersona', nuevo); prep();
+    toast(baja ? `Personas: ${r.Persona} figura como inactivo` : p ? `Personas: ${r.Persona} actualizado (${[nuevo.sector, nuevo.empresa].filter(Boolean).join(' · ')})` : `Personas: ${r.Persona} agregado en ${[nuevo.sector, nuevo.empresa].filter(Boolean).join(' · ') || 'la lista'}`);
+    if (S.view === 'personas') render();
+  } catch (e) { falla(e); }
+}
 function formPend(todas) {
   if (!S.col) return [];
   const A = S.col.Altas || [], claves = new Set(A.map(r => r.Formulario).filter(Boolean));
@@ -2725,7 +2775,7 @@ function atencionCard() {
   const rows = V.map(x => `<div class="row" ${x.reg ? `data-reg="${x.reg}"` : `data-go="vencimientos"`}><div class="av" style="background:#ff9f0a">${ic('cal', 2).replace('<svg', '<svg width="17" height="17"')}</div><div class="main"><div class="t">${esc(x.nombre)}</div><div class="s">${esc(x.tipo)}</div></div><div class="r">${chipDias(x.dias)}</div></div>`)
     .concat(P.map(p => `<div class="row" data-reg="Prestamos:${p._fila}"><div class="av" style="background:#ff375f">${ic('swap', 2).replace('<svg', '<svg width="17" height="17"')}</div><div class="main"><div class="t">${esc(p.Persona)} no devolvió</div><div class="s">${esc(p.Equipo)}</div></div><div class="r"><span class="chip crit">Atrasado ${-diasHasta(p['Devolución prevista'])} d</span></div></div>`))
     .concat(formPend(false).slice(0, 3).map(f => `<div class="row" data-act="verForm" data-k="${esc(f.clave)}"><div class="av" style="background:#ff2d78">${ic('person', 2).replace('<svg', '<svg width="17" height="17"')}</div><div class="main"><div class="t">Ingreso de ${esc(f.nombre)}</div><div class="s">Formulario · ${esc(f.sector || '—')} · ingresa ${esc(ingresaTxt(f))}</div></div><div class="r"><span class="chip acc">Sin iniciar</span></div></div>`))
-    .concat(A.map(r => { const tot = (PASOS[r.Tipo] || PASOS.Alta).length, h = pasosDe(r).length; return `<div class="row" data-reg="Altas:${r._fila}"><div class="av" style="background:${r.Tipo === 'Baja' ? '#8e8e93' : '#34c759'}">${ic('person', 2).replace('<svg', '<svg width="17" height="17"')}</div><div class="main"><div class="t">${esc(r.Tipo)} de ${esc(r.Persona)}</div><div class="s">${h} de ${tot} pasos</div></div><div class="r"><div class="prog"><span style="width:${h / tot * 100}%"></span></div></div></div>`; }));
+    .concat(A.map(r => { const { tot, h } = avance(r); return `<div class="row" data-reg="Altas:${r._fila}"><div class="av" style="background:${r.Tipo === 'Baja' ? '#8e8e93' : '#34c759'}">${ic('person', 2).replace('<svg', '<svg width="17" height="17"')}</div><div class="main"><div class="t">${esc(r.Tipo)} de ${esc(r.Persona)}</div><div class="s">${h} de ${tot} pasos</div></div><div class="r"><div class="prog"><span style="width:${h / tot * 100}%"></span></div></div></div>`; }));
   return `<div class="card"><h3>Para tener en cuenta</h3><div class="cap">Vencimientos de los próximos 30 días, préstamos atrasados y altas o bajas en curso</div><div class="list">${rows.join('') || '<div class="empty"><b>Nada urgente</b>No hay vencimientos ni préstamos atrasados.</div>'}</div></div>`;
 }
 function colCarga(titulo) { after(() => cargarCol()); return head(titulo, 'Cargando…') + '<div class="card"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>'; }
@@ -2769,7 +2819,7 @@ function vAltas() {
   const FP = formPend(S.altasFiltro === 'todas'), FO = S.col.Formulario || {};
   const formCard = FP.length || FO.error ? `<div class="card" style="padding:8px 14px;margin-bottom:16px"><h3 style="margin:8px 4px 2px">Ingresos del formulario</h3><div class="cap" style="margin:0 4px 6px">${FO.error ? esc(FO.error) : S.altasFiltro === 'todas' ? 'Todas las respuestas que todavía no tienen su alta en la app' : 'Respuestas de los últimos 45 días que todavía no tienen su alta'}</div>${FP.length ? `<div class="list">${FP.map(formRow).join('')}</div>` : ''}</div>` : '';
   return head('Altas y bajas', 'Checklist de ingreso y egreso de empleados', `${seg('altasFiltro', [['curso', 'En curso'], ['todas', 'Todas']], S.altasFiltro)}${FO.url ? `<a class="btn" href="${esc(FO.url)}">${ic('ext')} Formulario</a>` : ''}<button class="btn" data-act="nuevoReg" data-c="Altas" data-tipo="Baja">${ic('plus', 2.2)} Baja</button><button class="btn pri" data-act="nuevoReg" data-c="Altas" data-tipo="Alta">${ic('plus', 2.2)} Alta</button>`) + formCard + `
-  <div class="card" style="padding:8px 14px">${L.length ? `<div class="list">${L.map(r => { const tot = (PASOS[r.Tipo] || PASOS.Alta).length, h = pasosDe(r).length; return `<div class="row" data-reg="Altas:${r._fila}">${av(r.Persona)}<div class="main"><div class="t">${esc(r.Persona)} <span class="chip ${r.Tipo === 'Baja' ? '' : 'ok'}" style="margin-left:4px">${esc(r.Tipo)}</span></div><div class="s">${esc([r.Empresa, r.Sector].filter(Boolean).join(' · ') || '—')} · ${fmtF(r.Fecha)}</div></div><div class="r" style="display:flex;gap:10px;align-items:center"><span>${h}/${tot}</span><div class="prog"><span style="width:${h / tot * 100}%"></span></div></div></div>`; }).join('')}</div>`
+  <div class="card" style="padding:8px 14px">${L.length ? `<div class="list">${L.map(r => { const { tot, h } = avance(r); return `<div class="row" data-reg="Altas:${r._fila}">${av(r.Persona)}<div class="main"><div class="t">${esc(r.Persona)} <span class="chip ${r.Tipo === 'Baja' ? '' : 'ok'}" style="margin-left:4px">${esc(r.Tipo)}</span></div><div class="s">${esc([r.Empresa, r.Sector].filter(Boolean).join(' · ') || '—')} · ${fmtF(r.Fecha)}</div></div><div class="r" style="display:flex;gap:10px;align-items:center"><span>${h}/${tot}</span><div class="prog"><span style="width:${h / tot * 100}%"></span></div></div></div>`; }).join('')}</div>`
     : `<div class="empty"><b>${S.altasFiltro === 'curso' ? 'Nada en curso' : 'Sin registros'}</b>Cada alta o baja trae su checklist de pasos (Google, AD, VPN, Bitwarden, equipo…).</div>`}</div>`;
 }
 
@@ -3005,9 +3055,10 @@ function abrirReg(c, fila, tipo, pre) {
   };
   let extra = '';
   if (c === 'Altas' && fila) {
-    const pasos = PASOS[r.Tipo] || PASOS.Alta, hechos = pasosDe(r);
+    const { pasos, hechos } = avance(r);
     const fF = r.Formulario && formItems().find(x => x.clave === r.Formulario);
-    extra = (fF ? `<h3 style="margin:6px 0 8px">Lo que pidió el formulario</h3>${fichaForm(fF)}` : '') + `<h3 style="margin:6px 0 4px">Checklist de ${esc((r.Tipo || 'alta').toLowerCase())} <span style="color:var(--text2);font-weight:400;font-size:13px;margin-left:auto">${hechos.length} de ${pasos.length}</span></h3><div class="list" style="margin-bottom:14px">${pasos.map(([k, l]) => `<div class="check ${hechos.includes(k) ? 'on' : ''}" data-act="paso" data-f="${fila}" data-p="${k}"><div class="bx">${hechos.includes(k) ? ic('check', 3).replace('<svg', '<svg width="13" height="13"') : ''}</div><span>${esc(l)}</span></div>`).join('')}</div>`;
+    const pz = personaDe(r.Persona || ''), enPer = pz && (r.Tipo === 'Baja' ? /^no$/i.test(String(pz.activo).trim()) : !/^no$/i.test(String(pz.activo).trim()));
+    extra = (fF ? `<h3 style="margin:6px 0 8px">Lo que pidió el formulario</h3>${fichaForm(fF)}` : '') + `<h3 style="margin:6px 0 4px">Checklist de ${esc((r.Tipo || 'alta').toLowerCase())} <span style="color:var(--text2);font-weight:400;font-size:13px;margin-left:auto">${hechos.length} de ${pasos.length}</span></h3><div class="list" style="margin-bottom:14px">${pasos.map(([k, l]) => `<div class="check ${hechos.includes(k) ? 'on' : ''}" data-act="paso" data-f="${fila}" data-p="${k}"><div class="bx">${hechos.includes(k) ? ic('check', 3).replace('<svg', '<svg width="13" height="13"') : ''}</div><span>${esc(l)}</span></div>`).join('')}</div>` + (r.Estado === 'Completada' ? `<div class="note" style="margin-bottom:14px;display:flex;gap:10px;align-items:center"><span style="flex:1">${enPer ? (r.Tipo === 'Baja' ? 'En Personas figura como inactivo.' : `Está en Personas${pz.sector ? ' (' + esc(pz.sector) + ')' : ''}.`) : (r.Tipo === 'Baja' ? 'Todavía figura como activo en Personas.' : 'Todavía no está en Personas.')}</span>${enPer ? '' : `<button class="btn sm" data-act="altaPersona" data-f="${fila}">${r.Tipo === 'Baja' ? 'Marcar inactivo' : 'Agregar a Personas'}</button>`}</div>` : (r.Tipo === 'Baja' ? '' : '<div class="note" style="margin-bottom:14px">Cuando marques el último paso, la persona entra sola a Personas con su sector y empresa.</div>'));
   }
   const tituloH = fila ? (c === 'Altas' ? `${esc(r.Tipo)} de ${esc(r.Persona)}` : esc(r.Nombre || r.Equipo || (r.Producto ? r.Producto + (r.Persona ? ' · ' + r.Persona : '') : '') || 'Editar')) : `${c === 'Licencias' ? 'Nueva' : 'Nuevo'} ${def.titulo}${c === 'Altas' ? ': ' + esc(tipo || 'Alta').toLowerCase() : ''}`;
   sheet(`<div class="sh"><h2>${tituloH}</h2><button class="btn ghost x" data-act="cerrar">${ic('close')}</button></div>
@@ -3042,10 +3093,16 @@ async function sincronizarEquipo(p) {
 async function togglePaso(fila, paso) {
   const r = S.col.Altas.find(x => String(x._fila) === String(fila)); if (!r) return;
   const h = pasosDe(r); const i = h.indexOf(paso); if (i === -1) h.push(paso); else h.splice(i, 1);
-  const tot = (PASOS[r.Tipo] || PASOS.Alta).length;
-  r.Pasos = h.join(','); r.Estado = h.length >= tot ? 'Completada' : 'En curso';
+  const antes = r.Estado;
+  r.Pasos = h.join(','); const av = avance(r); r.Estado = av.h >= av.tot ? 'Completada' : 'En curso';
   abrirReg('Altas', fila);
-  try { S.col.Altas = await api('guardarRegistro', 'Altas', { _fila: r._fila, Pasos: r.Pasos, Estado: r.Estado }); renderNav(); if (r.Estado === 'Completada') toast(`${r.Tipo} de ${r.Persona} completada`); } catch (e) { falla(e); }
+  try {
+    S.col.Altas = await api('guardarRegistro', 'Altas', { _fila: r._fila, Pasos: r.Pasos, Estado: r.Estado }); renderNav();
+    if (r.Estado === 'Completada' && antes !== 'Completada') {
+      toast(`${r.Tipo} de ${r.Persona} completada`); await personaDesdeAlta(r);
+      if ($('#veil').classList.contains('on') && $('#sheet [data-act="paso"][data-f="' + fila + '"]')) abrirReg('Altas', fila);
+    }
+  } catch (e) { falla(e); }
 }
 
 /* ───────────── Jira ───────────── */
@@ -3257,16 +3314,36 @@ function vPersonas() {
   const P = S.boot.personas || [];
   const cuenta = {}; S.T.forEach(t => { const k = normU(t.persona ? t.persona.usuario : t.usuario); cuenta[k] = (cuenta[k] || 0) + 1; });
   const sectores = [...new Set(P.map(p => p.sector).filter(Boolean).concat(['Ventas', 'Comercial', 'Operaciones', 'Administración', 'Contabilidad', 'RR.HH.', 'Dirección', 'Logística', 'RR. HH.', 'IT']))].sort();
+  const inact = p => /^no$/i.test(String(p.activo || '').trim());
+  const empresas = [...new Set(P.map(p => p.empresa).filter(Boolean))].sort();
   const q = normU(S.perQ);
-  const L = P.filter(p => !q || normU(p.usuario + ' ' + p.alias + ' ' + p.sector).includes(q)).sort((a, b) => (cuenta[normU(b.usuario)] || 0) - (cuenta[normU(a.usuario)] || 0));
-  const sinSector = P.filter(p => !p.sector).length;
-  return head('Personas', 'Asigná un sector a cada usuario para las estadísticas por sector',
+  // Todos los filtros menos el de sector: así los cuadros de cada área muestran cuántos hay con lo demás aplicado.
+  const F = P.filter(p => (S.perEst === 'todos' || (S.perEst === 'inactivos') === inact(p)) && (S.perEmp === 'todas' || p.empresa === S.perEmp)
+    && (!q || normU([p.usuario, p.alias, p.sector, p.empresa, p.email, inact(p) ? 'inactivo' : 'activo'].join(' ')).includes(q)));
+  const porSect = {}; F.forEach(p => { const s = p.sector || ''; porSect[s] = (porSect[s] || 0) + 1; });
+  const areas = Object.keys(porSect).sort((a, b) => !a - !b || a.localeCompare(b));
+  if (S.perSect !== 'todos' && !(S.perSect in porSect) && !P.some(p => (p.sector || '') === S.perSect)) S.perSect = 'todos';
+  const L = F.filter(p => S.perSect === 'todos' || (p.sector || '') === S.perSect)
+    .sort((a, b) => (cuenta[normU(b.usuario)] || 0) - (cuenta[normU(a.usuario)] || 0) || a.usuario.localeCompare(b.usuario));
+  const sinSector = P.filter(p => !p.sector && !inact(p)).length;
+  const fila = p => `<tr style="${inact(p) ? 'opacity:.55' : ''}"><td style="white-space:nowrap"><div style="display:flex;gap:10px;align-items:center">${av(p.usuario)}${esc(p.usuario)}</div></td><td><input class="pin" data-f="${p.fila}" data-k="alias" value="${esc(p.alias)}" placeholder="—" style="border:0;background:none;width:100%;outline:none"></td><td><input class="pin" list="dls" data-f="${p.fila}" data-k="sector" value="${esc(p.sector)}" placeholder="Elegir sector" style="border:0;background:${p.sector ? 'none' : 'var(--warn-soft)'};border-radius:6px;padding:3px 6px;width:100%;outline:none"></td><td>${esc(p.empresa)}</td><td><button class="chip ${inact(p) ? '' : 'ok'}" data-act="perActivo" data-f="${p.fila}" style="border:0;cursor:pointer" title="Tocá para cambiar">${inact(p) ? 'Inactivo' : 'Activo'}</button></td><td class="num">${cuenta[normU(p.usuario)] || 0}</td><td style="width:1%"><button class="btn sm ghost" data-act="borrarPer" data-f="${p.fila}" title="Sacar de la lista (no toca sus tickets)">${ic('trash', 2)}</button></td></tr>`;
+  const tabla = R => `<div class="scroll"><table class="tb"><thead><tr><th>Usuario</th><th>Alias</th><th>Sector</th><th>Empresa</th><th>Estado</th><th style="text-align:right">Tickets</th><th></th></tr></thead><tbody>${R.map(fila).join('')}</tbody></table></div>`;
+  const grupos = S.perVista === 'area' ? areas.filter(a => S.perSect === 'todos' || a === S.perSect).map(a => [a, L.filter(p => (p.sector || '') === a)]).filter(([, R]) => R.length) : [];
+  const filtrado = q || S.perEmp !== 'todas' || S.perEst !== 'activos' || S.perSect !== 'todos';
+  return head('Personas', `${fmtN(P.filter(p => !inact(p)).length)} activas · ${fmtN(P.filter(inact).length)} inactivas`,
       `<button class="btn" data-act="sembrar">${ic('refresh')} Cargar usuarios desde tickets</button><button class="btn pri" data-act="nuevaPersona">${ic('plus', 2.2)} Agregar</button>`) + `
   ${sinSector ? `<div class="note" style="margin-bottom:16px"><b>${sinSector} personas sin sector.</b> Escribí o elegí el sector y se guarda solo. En "Alias" poné otras formas en que aparece el nombre en los tickets (por ejemplo: ana, anita), separadas por comas.</div>` : ''}
-  <div class="toolbar"><div class="search">${ic('search')}<input id="perq" placeholder="Buscar persona o sector" value="${esc(S.perQ)}"></div></div>
-  <div class="card" style="padding:8px 14px">${L.length ? `<datalist id="dls">${sectores.map(s => `<option value="${esc(s)}">`).join('')}</datalist><div class="scroll"><table class="tb"><thead><tr><th>Usuario</th><th>Alias</th><th>Sector</th><th>Empresa</th><th style="text-align:right">Tickets</th><th></th></tr></thead><tbody>
-    ${L.map(p => `<tr><td style="white-space:nowrap"><div style="display:flex;gap:10px;align-items:center">${av(p.usuario)}${esc(p.usuario)}</div></td><td><input class="pin" data-f="${p.fila}" data-k="alias" value="${esc(p.alias)}" placeholder="—" style="border:0;background:none;width:100%;outline:none"></td><td><input class="pin" list="dls" data-f="${p.fila}" data-k="sector" value="${esc(p.sector)}" placeholder="Elegir sector" style="border:0;background:${p.sector ? 'none' : 'var(--warn-soft)'};border-radius:6px;padding:3px 6px;width:100%;outline:none"></td><td>${esc(p.empresa)}</td><td class="num">${cuenta[normU(p.usuario)] || 0}</td><td style="width:1%"><button class="btn sm ghost" data-act="borrarPer" data-f="${p.fila}" title="Sacar de la lista (no toca sus tickets)">${ic('trash', 2)}</button></td></tr>`).join('')}</tbody></table></div>`
-    : `<div class="empty"><b>Todavía no hay personas</b>Tocá "Cargar usuarios desde tickets" y se arma la lista con todos los que pidieron soporte.</div>`}</div>`;
+  ${areas.length ? `<div class="grid g4" style="margin-bottom:16px">${areas.map(a => `<div class="card tile" data-act="perSect" data-s="${esc(a)}" style="cursor:pointer;${S.perSect === a ? 'outline:2px solid var(--accent, #007aff);' : ''}"><div class="lab" title="${esc(a || 'Sin sector')}">${esc(a || 'Sin sector')}</div><div class="num">${porSect[a]}</div><div class="foot">${porSect[a] === 1 ? 'persona' : 'personas'}</div></div>`).join('')}</div>` : ''}
+  <div class="toolbar"><div class="search">${ic('search')}<input id="perq" placeholder="Buscar por nombre, alias, sector, empresa o mail" value="${esc(S.perQ)}"></div>
+    ${sel('perSect', [['todos', 'Todas las áreas']].concat(areas.concat(S.perSect !== 'todos' && !areas.includes(S.perSect) ? [S.perSect] : []).map(a => [a, a || 'Sin sector'])), S.perSect)}
+    ${empresas.length > 1 ? sel('perEmp', [['todas', 'Todas las empresas']].concat(empresas.map(e => [e, e])), S.perEmp) : ''}
+    ${seg('perEst', [['activos', 'Activas'], ['inactivos', 'Inactivas'], ['todos', 'Todas']], S.perEst)}
+    ${seg('perVista', [['area', 'Por área'], ['lista', 'Lista']], S.perVista)}</div>
+  <datalist id="dls">${sectores.map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+  ${!P.length ? `<div class="card"><div class="empty"><b>Todavía no hay personas</b>Tocá "Cargar usuarios desde tickets" y se arma la lista con todos los que pidieron soporte.</div></div>`
+    : !L.length ? `<div class="card"><div class="empty"><b>Nadie con esos filtros</b>${filtrado ? 'Probá sacando algún filtro.' : ''}</div></div>`
+    : S.perVista === 'area' ? grupos.map(([a, R]) => `<div class="card" style="padding:8px 14px;margin-bottom:14px"><h3 style="margin:8px 0 4px;display:flex;align-items:center;gap:8px">${esc(a || 'Sin sector')}<span class="chip">${R.length}</span></h3>${tabla(R)}</div>`).join('')
+    : `<div class="card" style="padding:8px 14px">${tabla(L)}</div>`}`;
 }
 async function guardarPersonaCampo(el) {
   const p = S.boot.personas.find(x => String(x.fila) === el.dataset.f); if (!p) return;
@@ -3555,6 +3632,13 @@ document.addEventListener('click', async e => {
   if (a === 'guardarReg') return guardarReg(el.dataset.c, el.dataset.f, el);
   if (a === 'devuelto') return guardarReg('Prestamos', el.dataset.f, el, { 'Estado': 'Devuelto', 'Devuelto el': new Date().toISOString().slice(0, 10) });
   if (a === 'paso') return togglePaso(el.dataset.f, el.dataset.p);
+  if (a === 'altaPersona') { const r = S.col.Altas.find(x => String(x._fila) === el.dataset.f); el.disabled = true; return personaDesdeAlta(r).then(() => abrirReg('Altas', el.dataset.f)); }
+  if (a === 'perSect') { S.perSect = S.perSect === el.dataset.s ? 'todos' : el.dataset.s; return render(); }
+  if (a === 'perActivo') {
+    const p = S.boot.personas.find(x => String(x.fila) === el.dataset.f); if (!p) return;
+    p.activo = /^no$/i.test(String(p.activo).trim()) ? 'sí' : 'no'; render();
+    return api('guardarPersona', p).then(r => { S.boot.personas = r; prep(); toast(`${p.usuario}: ${p.activo === 'no' ? 'inactivo' : 'activo'}`); }).catch(falla);
+  }
   if (a === 'verForm') return verForm(el.dataset.k);
   if (a === 'licTicket') return licDesdeTicket(el.dataset.k);
   if (a === 'licIgnorar') { const l = licIgnorados(); l.push(el.dataset.k); try { localStorage.setItem('licIgn', JSON.stringify(l.slice(-300))); } catch (er) {} toast('Listo, no lo muestro más'); return render(); }
