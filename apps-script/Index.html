@@ -1387,17 +1387,40 @@ setInterval(pulso, 10000);
    Google no deja que una app de Apps Script pida permiso de notificaciones desde adentro de su marco.
    Por eso se abre una ventanita propia (misma app, fuera del marco): ella tiene el permiso y muestra los avisos de Windows.
    Si esa ventanita no está abierta, los avisos salen igual adentro de la app, arriba a la derecha, con sonido. */
-const AV = { w: null, vistos: new Set(), desde: Date.now(), jiraUlt: Date.now(), jiraT: 0 };
+const AV = { w: null, vistos: new Set(), desde: Date.now(), jiraUlt: Date.now(), jiraT: 0, remota: { permiso: '', t: 0 }, fns: new Map(), err: '' };
+/* La ventanita tiene su propio código: escucha por un canal del navegador y muestra el cartel ella misma.
+   Así los avisos siguen saliendo aunque la app se recargue y pierda la referencia a la ventanita. */
+const AV_POPUP_JS = `(function(){if(window.__avbc)return;var bc=window.__avbc=new BroadcastChannel('avisos_soporte_it');
+function per(){return window.Notification?Notification.permission:'nada'}
+function pong(){bc.postMessage({tipo:'pong',permiso:per()})}
+bc.onmessage=function(e){var d=e.data||{};if(d.tipo==='ping')pong();
+if(d.tipo==='aviso'){if(per()!=='granted'){bc.postMessage({tipo:'error',k:d.k,msg:'permiso '+per()});return}
+try{var n=new Notification(d.titulo,{body:d.cuerpo,tag:d.k,silent:!!d.silent});n.onclick=function(){bc.postMessage({tipo:'click',k:d.k});try{window.opener&&window.opener.top.focus()}catch(x){}n.close()};n.onerror=function(){bc.postMessage({tipo:'error',k:d.k,msg:'Windows no lo mostró'})};n.onshow=function(){bc.postMessage({tipo:'ok',k:d.k})}}catch(x){bc.postMessage({tipo:'error',k:d.k,msg:String(x&&x.message||x)})}}};
+setInterval(pong,30000);pong();})();`;
+try {
+  AV.bc = new BroadcastChannel('avisos_soporte_it');
+  AV.bc.onmessage = e => {
+    const d = e.data || {};
+    if (d.tipo === 'pong') { const antes = avPermiso(); AV.remota = { permiso: d.permiso, t: Date.now() }; if (antes !== avPermiso() && S.view === 'ajustes') render(); }
+    if (d.tipo === 'click') { const f = AV.fns.get(d.k); try { window.focus(); } catch (er) {} if (f) f(); }
+    if (d.tipo === 'error') { AV.err = d.msg || 'error'; if (S.view === 'ajustes') render(); }
+    if (d.tipo === 'ok') AV.err = '';
+  };
+  AV.bc.postMessage({ tipo: 'ping' });
+  setInterval(() => { if (avCfg().on) AV.bc.postMessage({ tipo: 'ping' }); }, 30000);
+} catch (e) { AV.bc = null; }
+const avRemotaViva = () => Date.now() - AV.remota.t < 75000;
 const AV_DEF = { on: false, slack: true, mail: true, jira: true, sonido: true };
 function avCfg() { try { return Object.assign({}, AV_DEF, JSON.parse(localStorage.getItem('avisosPC') || '{}')); } catch (e) { return Object.assign({}, AV_DEF); } }
 function avGuardar(c) { try { localStorage.setItem('avisosPC', JSON.stringify(c)); } catch (e) {} }
-function avPermiso() { try { if (AV.w && AV.w.closed) { AV.w = null; localStorage.removeItem('avVentana'); } return AV.w && !AV.w.closed && AV.w.Notification ? AV.w.Notification.permission : ''; } catch (e) { return ''; } }
+function avPermiso() { let p = ''; try { if (AV.w && AV.w.closed) { AV.w = null; localStorage.removeItem('avVentana'); } p = AV.w && !AV.w.closed && AV.w.Notification ? AV.w.Notification.permission : ''; } catch (e) {} return p || (avRemotaViva() ? AV.remota.permiso : ''); }
 const avListo = () => avPermiso() === 'granted';
 function avPintarVentana() {
   const w = AV.w; if (!w || w.closed) return;
   const d = w.document, p = avPermiso();
   d.title = 'Avisos · Soporte IT';
   d.body.innerHTML = `<div style="font:14px/1.45 -apple-system,'Segoe UI',sans-serif;padding:18px;color:#1d1d1f"><div style="font-weight:700;font-size:16px;margin-bottom:6px">🔔 Avisos de Soporte IT</div>${p === 'granted' ? '<div style="color:#1a7f37;font-weight:600">Avisos activados.</div><div style="color:#6e6e73;margin-top:6px">Dejá esta ventanita abierta (podés minimizarla). Si la cerrás, los avisos siguen solo adentro de la app.</div>' : p === 'denied' ? '<div style="color:#c62828;font-weight:600">Chrome tiene bloqueados los avisos.</div><div style="color:#6e6e73;margin-top:6px">Tocá el candado o el ícono de la izquierda de la barra de direcciones de esta ventana, poné Notificaciones en Permitir y volvé a abrir la ventanita desde la app.</div>' : '<div style="color:#6e6e73;margin-bottom:12px">Tocá el botón y elegí <b>Permitir</b> en el cartel de Chrome.</div><button id="perm" style="font:600 14px -apple-system,sans-serif;padding:9px 16px;border-radius:10px;border:0;background:#0071e3;color:#fff;cursor:pointer">Permitir avisos</button>'}</div>`;
+  if (!w.__avbc) { try { const s = d.createElement('script'); s.textContent = AV_POPUP_JS; (d.head || d.body).appendChild(s); } catch (e) {} }
   const b = d.getElementById('perm');
   if (b) b.onclick = () => { try { const r = w.Notification.requestPermission(() => {}); if (r && r.then) r.then(() => { avPintarVentana(); if (S.view === 'ajustes') render(); }); } catch (e) {} };
 }
@@ -1453,11 +1476,16 @@ function avisar(x, forzar) {
   const mirando = document.visibilityState === 'visible' && document.hasFocus();
   if (c.sonido) avSonido();
   if (avListo() && (!mirando || forzar)) {
-    try {
+    AV.fns.set(x.k, x.fn);
+    let ok = false;
+    if (AV.bc && avRemotaViva()) { AV.bc.postMessage({ tipo: 'aviso', k: x.k, titulo: x.titulo, cuerpo: x.cuerpo, silent: !!c.sonido }); ok = true; }
+    else try {
       const n = new AV.w.Notification(x.titulo, { body: x.cuerpo, tag: x.k, silent: !!c.sonido });
       n.onclick = () => { try { top.focus(); } catch (e) {} try { window.focus(); } catch (e) {} n.close(); x.fn(); };
-      if (!forzar) return;
-    } catch (e) {}
+      n.onerror = () => { AV.err = 'Windows no lo mostró'; };
+      ok = true;
+    } catch (e) { AV.err = String(e.message || e); }
+    if (ok && !forzar) return;
   }
   if (document.visibilityState === 'visible') avBanner(x);
 }
@@ -1967,7 +1995,7 @@ function canalHtml() {
   const m = S.msg, c = (m.slack.conversaciones.find(x => x.id === m.canal)) || {};
   const L = slackLista(), enHilo = !!m.hiloTs;
   const grab = m.grabando;
-  return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">${enHilo ? `<button class="btn sm" data-act="slackSinHilo">← ${esc(c.nombre || '')}</button><h3 style="flex:1;font-size:17px">Hilo de ${esc(m.hiloAutor)}</h3>` : `<h3 style="flex:1;font-size:19px">${esc(c.nombre || '')}</h3>`}<a class="btn sm" href="${esc(c.url || '#')}" target="_blank" rel="noopener">${ic('ext')} Slack</a></div>
+  return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">${enHilo ? `<button class="btn sm" data-act="slackSinHilo">← ${esc(c.nombre || '')}</button><h3 style="flex:1;font-size:17px">Hilo de ${esc(m.hiloAutor)}</h3>` : `<div style="flex:1;min-width:0"><h3 style="font-size:19px">${esc(c.nombre || '')}</h3>${c.tipo === 'dm' ? presenciaHtml(m.canal) : ''}</div>`}<a class="btn sm" href="${esc(c.url || '#')}" target="_blank" rel="noopener">${ic('ext')} Slack</a></div>
     <div class="conv-body">${!enHilo && L && L.length >= 40 && m.sSinMas !== m.canal ? `<div class="santes"><button class="btn sm" data-act="sAnteriores">${m.sCargAnt ? 'Cargando…' : 'Ver mensajes anteriores'}</button></div>` : ''}${!L ? '<div class="skel"></div><div class="skel"></div>' : L.map((x, i) => slackMsgHtml(x, i, enHilo) + (enHilo && i === 0 && L.length > 1 ? `<div class="sephilo">${L.length - 1} respuesta${L.length > 2 ? 's' : ''}</div>` : '')).join('') || '<div class="empty">Sin mensajes.</div>'}</div>
     ${L ? `<div class="composer"><textarea id="rp_slack" placeholder="${enHilo ? 'Responder en el hilo…' : 'Mensaje para ' + esc(c.nombre || '') + '…'}">${esc(m.rpSlack)}</textarea>
       ${m.sAdj.length ? `<div class="adjs" style="margin-top:8px">${m.sAdj.map((a, i) => `<span class="chip">${a.audio ? '🎙' : ic('clip', 1.8)} ${esc(a.nombre)} <span style="color:var(--text3)">${fmtTam(a.tam)}</span><button class="xchip" data-act="sQuitarAdj" data-i="${i}" title="Quitar">×</button></span>`).join('')}</div>` : ''}
@@ -2168,7 +2196,27 @@ function abrirMail(id) {
   S.msg.hiloId = id; S.msg.hilo = 'cargando'; renderNav(); render();
   api('getMailHilo', id).then(h => { S.msg.hilo = h; S.msg.irUlt = true; S.msg.gEntra = true; render(); }).catch(er => { S.msg.hilo = null; falla(er); render(); });
 }
+/* Si la persona del chat directo está activa en Slack (se actualiza cada minuto mientras el chat está abierto). */
+const PRES = {};
+function presenciaHtml(id) {
+  const p = PRES[id];
+  if (!p || p.cargando && !p.t) return '<div class="cap" style="margin-top:2px">&nbsp;</div>';
+  if (p.error) return '';
+  const col = p.activo ? 'var(--good)' : 'var(--text3)';
+  const est = [p.emoji && /^:[\w+-]+:$/.test(p.emoji) ? '' : p.emoji, p.estado].filter(Boolean).join(' ');
+  return `<div class="cap" style="margin-top:2px;display:flex;gap:6px;align-items:center"><i style="width:8px;height:8px;border-radius:50%;background:${p.activo ? col : 'transparent'};border:2px solid ${col};display:inline-block"></i>${p.activo ? 'Activo ahora' : 'Ausente'}${p.noMolestar ? ' · No molestar' : ''}${est ? ' · ' + esc(est) : ''}</div>`;
+}
+async function cargarPresencia(id) {
+  const c = S.msg.slack && (S.msg.slack.conversaciones || []).find(x => x.id === id); if (!c || c.tipo !== 'dm') return;
+  const p = PRES[id] || (PRES[id] = {}); if (p.cargando) return; p.cargando = true;
+  try { const r = await api('getSlackPresencia', id); Object.assign(p, r || { error: 'sin datos' }, { t: Date.now() }); }
+  catch (e) { p.error = String(e.message || e); p.t = Date.now(); }
+  p.cargando = false;
+  if (S.view === 'mensajes' && S.msg.canal === id) renderSuave();
+}
+setInterval(() => { const m = S.msg; if (document.visibilityState === 'visible' && S.view === 'mensajes' && m && m.tab === 'slack' && m.canal && (!PRES[m.canal] || Date.now() - (PRES[m.canal].t || 0) > 60000)) cargarPresencia(m.canal); }, 15000);
 async function abrirCanal(id) {
+  cargarPresencia(id);
   S.view = 'mensajes'; S.msg.tab = 'slack';
   if (S.msg.canal !== id) { S.msg.rpSlack = ''; S.msg.hiloTs = null; S.msg.hiloMsgs = null; S.msg.sAdj = []; }
   S.msg.canal = id; S.msg.canalMsgs = null; renderNav(); render();
@@ -3137,7 +3185,10 @@ function vAjustes() {
   const ac = avCfg(), perm = avPermiso();
   const opc = (k, n) => `<label style="display:flex;gap:8px;align-items:center;margin:4px 0;cursor:pointer"><input type="checkbox" data-act="avOpc" data-k="${k}"${ac[k] ? ' checked' : ''}> ${n}</label>`;
   const avisosCard = `<div class="card span2"><div class="integ"><div class="ic" style="background:#ff9500">${ic('bell', 2).replace('<svg', '<svg width="20" height="20"')}</div><div style="flex:1"><h3>Avisos en la computadora ${ac.on ? (perm === 'granted' ? '<span class="chip ok">Activos en Windows</span>' : '<span class="chip">Solo adentro de la app</span>') : '<span class="chip">Apagados</span>'}</h3>
-    <div class="cap" style="margin-bottom:10px">Te avisa con un cartel de Windows cuando te escriben en Slack, te mencionan, llega un mail o pasa algo en Jira. La app tiene que quedar abierta en una pestaña (puede estar atrás). Google no deja pedir el permiso desde adentro de la app, así que se abre una ventanita chica de avisos: dejala abierta o minimizada.${ac.on && perm !== 'granted' ? ' <b>Ahora la ventanita no está abierta o no tiene permiso:</b> los avisos salen solo adentro de la app, con sonido.' : ''}</div>
+    <div class="cap" style="margin-bottom:10px">Te avisa con un cartel de Windows cuando te escriben en Slack, te mencionan, llega un mail o pasa algo en Jira. La app tiene que quedar abierta en una pestaña (puede estar atrás). Google no deja pedir el permiso desde adentro de la app, así que se abre una ventanita chica de avisos: dejala abierta o minimizada.</div>${ac.on ? `<div class="note" style="margin-bottom:10px">${!perm ? '<b>No encuentro la ventanita de avisos abierta.</b> Sin ella solo suena y sale el cartel adentro de la app. Tocá "Abrir ventanita de avisos" y dejala minimizada.'
+      : perm === 'default' ? '<b>La ventanita está abierta pero todavía no tiene permiso.</b> Tocá "Permitir avisos" en la ventanita y después Allow en el cartel de Chrome.'
+      : perm === 'denied' ? '<b>Chrome tiene bloqueados los avisos de la ventanita.</b> En Chrome andá a Settings › Privacy and security › Site settings › Notifications y sacá de "Not allowed" la dirección que termina en googleusercontent.com. Después volvé a tocar "Permitir avisos".'
+      : `<b>Chrome ya tiene permiso.</b> Tocá "Probar un aviso": si suena pero no aparece el cartel abajo a la derecha, lo está ocultando Windows. Fijate en Settings › System › Notifications que Google Chrome esté activado y que "Do not disturb" esté apagado.${AV.err ? ' Último error: ' + esc(AV.err) + '.' : ''}`}</div>` : ''}
     <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:10px">${opc('slack', 'Slack')}${opc('mail', 'Mail')}${opc('jira', 'Jira')}${opc('sonido', 'Sonido')}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${ac.on ? `<button class="btn sm pri" data-act="avActivar">${perm === 'granted' ? 'Mostrar ventanita' : 'Abrir ventanita de avisos'}</button><button class="btn sm" data-act="avProbar">Probar un aviso</button><button class="btn sm" data-act="avApagar">Apagar avisos</button>` : '<button class="btn sm pri" data-act="avActivar">Activar avisos</button>'}</div></div></div></div>`;
   return head('Ajustes', 'Integraciones y seguridad') + `<div class="grid g2">

@@ -1530,6 +1530,26 @@ function slackMsg_(m, usuarios, yo) {
   };
 }
 
+/** Si la persona de un chat directo está activa en Slack ahora, y su estado (por ejemplo "En reunión"). */
+function getSlackPresencia(canal) {
+  guard_();
+  if (!/^D[A-Z0-9]+$/.test(String(canal || ''))) return null;
+  var cache = CacheService.getUserCache(), k = 'slack_imu_' + canal, uid = cache.get(k);
+  if (!uid) { uid = (slackGet_('conversations.info', { channel: canal }).channel || {}).user; if (!uid) return null; cache.put(k, uid, 21600); }
+  var rs = UrlFetchApp.fetchAll([slack_('users.getPresence', { user: uid }), slack_('users.info', { user: uid })]);
+  var p = {}, u = {}; try { p = JSON.parse(rs[0].getContentText()); } catch (e) {} try { u = JSON.parse(rs[1].getContentText()); } catch (e) {}
+  if (!p.ok) return { error: p.error || 'sin datos' };
+  var perfil = (u.user && u.user.profile) || {};
+  var vence = +perfil.status_expiration || 0;
+  return {
+    activo: p.presence === 'active',
+    estado: vence && vence * 1000 < Date.now() ? '' : String(perfil.status_text || '').slice(0, 80),
+    emoji: vence && vence * 1000 < Date.now() ? '' : String(perfil.status_emoji || ''),
+    noMolestar: !!(u.user && u.user.dnd_enabled),
+    zona: (u.user && u.user.tz) || '',
+  };
+}
+
 function getSlackMensajes(canal) {
   guard_();
   var usuarios = slackUsuarios_(), yo = slackYo_();
