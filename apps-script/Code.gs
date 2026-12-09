@@ -589,6 +589,47 @@ function guardarRegistro(nombre, reg) {
   } finally { lock.releaseLock(); }
 }
 
+/**
+ * Borra una fila de una pestaña, solo si sigue siendo la misma que viste en la app (mismo ID o nombre).
+ * Si alguien movió filas en la planilla mientras tanto, no borra nada y pide recargar.
+ */
+function borrarFila_(sh, fila, col, esperado, entidad) {
+  fila = +fila;
+  if (!(fila >= 2) || fila > sh.getLastRow()) throw new Error('Ese registro ya no existe. Recargá la página.');
+  var cab = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (x) { return String(x).trim(); });
+  var actual = sh.getRange(fila, 1, 1, cab.length).getValues()[0];
+  var j = typeof col === 'number' ? col : cab.findIndex(function (x) { return col.test(x); });
+  if (j !== -1 && String(actual[j] instanceof Date ? iso_(actual[j]) : actual[j]).trim() !== String(esperado || '').trim()) throw new Error('La planilla cambió mientras tanto. Recargá la página y probá de nuevo.');
+  var det = {}; cab.forEach(function (x, k) { if (x && !COLUMNA_SENSIBLE_RX.test(x) && actual[k] !== '') det[x] = actual[k] instanceof Date ? iso_(actual[k]) : actual[k]; });
+  sh.deleteRow(fila);
+  historial_(entidad, 'borrar', esperado || fila, JSON.stringify(det).slice(0, 1500));
+}
+
+/** Borra un registro de una colección (proveedor, licencia, préstamo, vencimiento, alta o baja). */
+function borrarRegistro(nombre, fila, id) {
+  guard_();
+  var def = COLECCIONES[nombre]; if (!def) throw new Error('Colección desconocida.');
+  var lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try { borrarFila_(hoja_(datosSS_(), nombre, def.columnas), fila, /^ID$/, id, nombre); return leerColeccion_(nombre); }
+  finally { lock.releaseLock(); }
+}
+
+/** Borra un equipo del inventario (para errores de carga; para equipos que se van, mejor "Dar de baja"). */
+function borrarEquipo(fila, id) {
+  guard_();
+  var lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try { borrarFila_(hojaInventario_(), fila, /^id$/i, id, 'Inventario'); return getInventario(); }
+  finally { lock.releaseLock(); }
+}
+
+/** Borra una persona de la lista de Personas (no toca sus tickets). */
+function borrarPersona(fila, usuario) {
+  guard_();
+  var lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try { borrarFila_(hoja_(datosSS_(), 'Personas', CONFIG.PERSONAS_COLUMNAS), fila, 0, usuario, 'Persona'); return leerPersonas_(); }
+  finally { lock.releaseLock(); }
+}
+
 // ───────────────────────── Instructivos (Drive) ─────────────────────────
 
 /* Anclas de cada tema del Word de la guía de IT (abren el documento en esa parte). */

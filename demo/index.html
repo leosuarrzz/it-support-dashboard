@@ -690,6 +690,9 @@ window.__avisos = { configurado: true, url: '#', puedePublicar: true, visto: 0, 
     getSlackMensajes: id => { const c = convs.find(x => x.id === id); return espera([{ autor: 'Tomás Benítez', texto: 'Buen día, ¿alguien más tiene problemas con el correo?', ts: c.ultimo.ts - 3600, respuestas: 2, archivos: [] }, { autor: c.ultimo.autor, texto: c.ultimo.texto, ts: c.ultimo.ts, respuestas: 0, archivos: [] }]); },
     getInventario: () => espera(inv),
     guardarEquipo: it => { if (it._fila) Object.assign(inv.items.find(x => x._fila === it._fila), it); else inv.items.push(Object.assign({ _fila: inv.items.length + 2, ID: 'EQ-' + String(inv.items.length + 1).padStart(4, '0') }, it)); return espera(inv); },
+    borrarEquipo: (f, id) => { const i = inv.items.findIndex(x => x._fila === f && String(x.ID || '') === String(id)); if (i < 0) return Promise.reject(new Error('La planilla cambió')); inv.items.splice(i, 1); return espera(inv); },
+    borrarPersona: (f, u) => { const i = personas.findIndex(x => x.fila === f && x.usuario === u); if (i < 0) return Promise.reject(new Error('La planilla cambió')); personas.splice(i, 1); return espera(personas); },
+    borrarRegistro: (n, f, id) => { const i = col[n].findIndex(x => x._fila === f && String(x.ID || '') === String(id)); if (i < 0) return Promise.reject(new Error('La planilla cambió')); col[n].splice(i, 1); return espera(col[n]); },
     guardarPersona: p => { if (p.fila) Object.assign(personas.find(x => x.fila === p.fila), p); else personas.push(Object.assign({ fila: personas.length + 2, alias: '', sector: '', empresa: 'ACME' }, p)); return espera(personas); },
     sembrarPersonas: () => { nombres.slice(18).forEach(n => { if (!personas.find(p => p.usuario === n)) personas.push({ fila: personas.length + 2, usuario: n, alias: '', sector: '', empresa: 'ACME', email: '', activo: 'sí' }); }); return espera(personas); },
     mejorarInstructivo: d => espera({ titulo: 'Outlook no abre: recrear el perfil de correo', problema: 'Outlook se queda en "Cargando perfil" y no abre.\n\nCausa: el perfil de correo local está dañado.', solucion: 'Cerrá Outlook por completo.\nAbrí Panel de control › Correo (Microsoft Outlook) › Mostrar perfiles.\nTocá Agregar y creá un perfil nuevo con la cuenta del usuario.\nMarcá "Usar siempre este perfil" y elegí el nuevo.\nAbrí Outlook y esperá a que termine de sincronizar.', verificacion: 'Outlook abre sin quedarse cargando y llegan mails nuevos.', notas: 'Si vuelve a pasar, revisá el espacio libre en disco y escalalo a Microsoft 365.', claves: 'outlook, perfil, correo', proveedor: 'gemini' }),
@@ -2621,7 +2624,7 @@ function abrirEquipo(fila) {
   };
   sheet(`<div class="sh"><h2>${fila ? esc([it[colLike(C, /marca/i)], it[colLike(C, /modelo/i)]].filter(Boolean).join(' ') || 'Equipo') : 'Agregar equipo'}</h2><button class="btn ghost x" data-act="cerrar">${ic('close')}</button></div>
   <div class="sb"><div class="f2">${C.map(campo).join('')}</div><div class="note">${ic('lock', 2).replace('<svg', '<svg width="13" height="13" style="vertical-align:-2px"')} El inventario no guarda contraseñas. Las credenciales van en Bitwarden.</div></div>
-  <div class="sf">${fila && colLike(C, /^estado/i) ? `<button class="btn danger" data-act="bajaEq" data-f="${fila}" style="margin-right:auto">Dar de baja</button>` : ''}<button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarEq" data-f="${fila || ''}">Guardar</button></div>`);
+  <div class="sf">${fila ? `<button class="btn danger" data-act="borrarEq" data-f="${fila}" title="Para errores de carga. Si el equipo se va, mejor Dar de baja (queda el registro).">${ic('trash', 2)} Eliminar</button>` : ''}${fila && colLike(C, /^estado/i) ? `<button class="btn" data-act="bajaEq" data-f="${fila}">Dar de baja</button>` : ''}<span style="flex:1"></span><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarEq" data-f="${fila || ''}">Guardar</button></div>`);
 }
 async function guardarEq(fila, extra) {
   const C = S.inv.columnas; const item = { _fila: fila ? +fila : null };
@@ -2647,6 +2650,13 @@ const COLS = {
   Licencias: { titulo: 'licencia', campos: [['Producto', 'list:prod'], ['Plan', 'text'], ['Persona', 'list:pers'], ['Email', 'text'], ['Empresa', 'select', ['ACME', 'ACME SUR', 'PARTNER']], ['Desde', 'date'], ['Estado', 'select', ['Asignada', 'Libre', 'Dada de baja']], ['Notas', 'textarea']] },
   Proveedores: { titulo: 'proveedor', campos: [['Nombre', 'text'], ['Servicio', 'text'], ['Contacto', 'text'], ['Teléfono', 'text'], ['Email', 'text'], ['Web o portal', 'text'], ['Horario de soporte', 'text'], ['Contrato hasta', 'date'], ['Notas', 'textarea']] },
 };
+/* Borrar o desasignar pide un segundo toque: el botón cambia por unos segundos y hay que tocarlo de nuevo. */
+function confirmar2(el, texto) {
+  if (el.dataset.ok === '1') return true;
+  el.dataset.ok = '1'; const antes = el.innerHTML; el.innerHTML = texto; el.classList.add('danger');
+  setTimeout(() => { if (el.isConnected && el.dataset.ok === '1') { el.dataset.ok = ''; el.innerHTML = antes; if (!/Eliminar|trash/.test(antes)) el.classList.remove('danger'); } }, 4000);
+  return false;
+}
 const hoyISO = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).toISOString().slice(0, 10); };
 const diasHasta = iso => iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? Math.round((new Date(iso + 'T12:00:00') - new Date(hoyISO() + 'T12:00:00')) / 864e5) : null;
 const chipDias = n => n == null ? '<span class="chip">Sin fecha</span>' : n < 0 ? `<span class="chip crit">Vencido hace ${-n} d</span>` : n === 0 ? '<span class="chip crit">Vence hoy</span>' : n <= 30 ? `<span class="chip pend">En ${n} d</span>` : n <= 90 ? `<span class="chip acc">En ${n} d</span>` : `<span class="chip">En ${n} d</span>`;
@@ -2805,7 +2815,7 @@ function vLicencias() {
   <div class="toolbar"><div class="search">${ic('search')}<input id="licq" placeholder="Buscar persona, producto o mail…" value="${esc(S.licQ)}"></div>
     ${prods.length ? sel('licProd', [['todos', 'Todos los productos']].concat(prods.map(p => [p, p])), S.licProd) : ''}</div>
   <div class="card" style="padding:8px 14px">${L.length ? `<div class="scroll"><table class="tb"><thead><tr><th>Persona</th><th>Producto</th><th>Plan</th><th>Empresa</th><th>Desde</th><th>Estado</th></tr></thead><tbody>
-    ${L.map(l => `<tr class="click" data-reg="Licencias:${l._fila}"><td><div style="display:flex;gap:10px;align-items:center">${av(l.Persona || l.Producto)}<div><div>${esc(l.Persona || '—')}</div>${l.Email ? `<div style="color:var(--text2);font-size:12px">${esc(l.Email)}</div>` : ''}</div></div></td><td>${esc(l.Producto)}</td><td>${esc(l.Plan || '—')}</td><td>${esc(l.Empresa || '—')}</td><td style="white-space:nowrap">${l.Desde ? fmtF(l.Desde) : '—'}</td><td>${l.Estado === 'Libre' ? '<span class="chip pend">Libre</span>' : '<span class="chip ok">Asignada</span>'}</td></tr>`).join('')}</tbody></table></div>`
+    ${L.map(l => `<tr class="click" data-reg="Licencias:${l._fila}"><td><div style="display:flex;gap:10px;align-items:center">${av(l.Persona || l.Producto)}<div><div>${esc(l.Persona || '—')}</div>${l.Email ? `<div style="color:var(--text2);font-size:12px">${esc(l.Email)}</div>` : ''}</div></div></td><td>${esc(l.Producto)}</td><td>${esc(l.Plan || '—')}</td><td>${esc(l.Empresa || '—')}</td><td style="white-space:nowrap">${l.Desde ? fmtF(l.Desde) : '—'}</td><td style="white-space:nowrap">${l.Estado === 'Libre' || !l.Persona ? '<span class="chip pend">Libre</span>' : `<span class="chip ok">Asignada</span> <button class="btn sm" data-act="licLiberar" data-f="${l._fila}" title="Deja la licencia libre para otra persona">Desasignar</button>`}</td></tr>`).join('')}</tbody></table></div>`
     : `<div class="empty"><b>${T.length ? 'Sin resultados' : 'Todavía no hay licencias cargadas'}</b>${T.length ? 'Probá con otra búsqueda o producto.' : 'Agregá cada licencia asignada (por ejemplo Acrobat Pro para una persona). Las que están compradas y sin usar cargalas como Libre.'}</div>`}</div>
   <div class="note" style="margin-top:16px">La cantidad comprada y la fecha de renovación salen de Vencimientos: cargá ahí cada licencia con tipo Licencia o Suscripción, el mismo nombre de producto y la cantidad.</div>`;
 }
@@ -3002,7 +3012,7 @@ function abrirReg(c, fila, tipo, pre) {
   const tituloH = fila ? (c === 'Altas' ? `${esc(r.Tipo)} de ${esc(r.Persona)}` : esc(r.Nombre || r.Equipo || (r.Producto ? r.Producto + (r.Persona ? ' · ' + r.Persona : '') : '') || 'Editar')) : `${c === 'Licencias' ? 'Nueva' : 'Nuevo'} ${def.titulo}${c === 'Altas' ? ': ' + esc(tipo || 'Alta').toLowerCase() : ''}`;
   sheet(`<div class="sh"><h2>${tituloH}</h2><button class="btn ghost x" data-act="cerrar">${ic('close')}</button></div>
   <div class="sb">${extra}<div class="f2">${def.campos.map(campo).join('')}</div>${c === 'Prestamos' ? '<div class="note">Si el equipo está en el inventario, su estado se actualiza solo (Prestado o En stock).</div>' : ''}${c === 'Altas' && !fila ? '<div class="note">Al guardar se abre el checklist con todos los pasos.</div>' : ''}</div>
-  <div class="sf">${c === 'Prestamos' && fila && r.Estado !== 'Devuelto' ? `<button class="btn" data-act="devuelto" data-f="${fila}" style="margin-right:auto">${ic('check', 2.4)} Marcar devuelto</button>` : ''}<button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarReg" data-c="${c}" data-f="${fila || ''}" data-tipo="${esc(tipo || '')}">Guardar</button></div>`);
+  <div class="sf">${fila ? `<button class="btn danger" data-act="borrarReg" data-c="${c}" data-f="${fila}">${ic('trash', 2)} Eliminar</button>` : ''}${c === 'Licencias' && fila && r.Persona && r.Estado !== 'Libre' ? `<button class="btn" data-act="licLiberar" data-f="${fila}">Desasignar</button>` : ''}${c === 'Prestamos' && fila && r.Estado !== 'Devuelto' ? `<button class="btn" data-act="devuelto" data-f="${fila}">${ic('check', 2.4)} Marcar devuelto</button>` : ''}<span style="flex:1"></span><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarReg" data-c="${c}" data-f="${fila || ''}" data-tipo="${esc(tipo || '')}">Guardar</button></div>`);
 }
 async function guardarReg(c, fila, btn, extra) {
   const def = COLS[c]; const reg = { _fila: fila ? +fila : null };
@@ -3254,8 +3264,8 @@ function vPersonas() {
       `<button class="btn" data-act="sembrar">${ic('refresh')} Cargar usuarios desde tickets</button><button class="btn pri" data-act="nuevaPersona">${ic('plus', 2.2)} Agregar</button>`) + `
   ${sinSector ? `<div class="note" style="margin-bottom:16px"><b>${sinSector} personas sin sector.</b> Escribí o elegí el sector y se guarda solo. En "Alias" poné otras formas en que aparece el nombre en los tickets (por ejemplo: ana, anita), separadas por comas.</div>` : ''}
   <div class="toolbar"><div class="search">${ic('search')}<input id="perq" placeholder="Buscar persona o sector" value="${esc(S.perQ)}"></div></div>
-  <div class="card" style="padding:8px 14px">${L.length ? `<datalist id="dls">${sectores.map(s => `<option value="${esc(s)}">`).join('')}</datalist><div class="scroll"><table class="tb"><thead><tr><th>Usuario</th><th>Alias</th><th>Sector</th><th>Empresa</th><th style="text-align:right">Tickets</th></tr></thead><tbody>
-    ${L.map(p => `<tr><td style="white-space:nowrap"><div style="display:flex;gap:10px;align-items:center">${av(p.usuario)}${esc(p.usuario)}</div></td><td><input class="pin" data-f="${p.fila}" data-k="alias" value="${esc(p.alias)}" placeholder="—" style="border:0;background:none;width:100%;outline:none"></td><td><input class="pin" list="dls" data-f="${p.fila}" data-k="sector" value="${esc(p.sector)}" placeholder="Elegir sector" style="border:0;background:${p.sector ? 'none' : 'var(--warn-soft)'};border-radius:6px;padding:3px 6px;width:100%;outline:none"></td><td>${esc(p.empresa)}</td><td class="num">${cuenta[normU(p.usuario)] || 0}</td></tr>`).join('')}</tbody></table></div>`
+  <div class="card" style="padding:8px 14px">${L.length ? `<datalist id="dls">${sectores.map(s => `<option value="${esc(s)}">`).join('')}</datalist><div class="scroll"><table class="tb"><thead><tr><th>Usuario</th><th>Alias</th><th>Sector</th><th>Empresa</th><th style="text-align:right">Tickets</th><th></th></tr></thead><tbody>
+    ${L.map(p => `<tr><td style="white-space:nowrap"><div style="display:flex;gap:10px;align-items:center">${av(p.usuario)}${esc(p.usuario)}</div></td><td><input class="pin" data-f="${p.fila}" data-k="alias" value="${esc(p.alias)}" placeholder="—" style="border:0;background:none;width:100%;outline:none"></td><td><input class="pin" list="dls" data-f="${p.fila}" data-k="sector" value="${esc(p.sector)}" placeholder="Elegir sector" style="border:0;background:${p.sector ? 'none' : 'var(--warn-soft)'};border-radius:6px;padding:3px 6px;width:100%;outline:none"></td><td>${esc(p.empresa)}</td><td class="num">${cuenta[normU(p.usuario)] || 0}</td><td style="width:1%"><button class="btn sm ghost" data-act="borrarPer" data-f="${p.fila}" title="Sacar de la lista (no toca sus tickets)">${ic('trash', 2)}</button></td></tr>`).join('')}</tbody></table></div>`
     : `<div class="empty"><b>Todavía no hay personas</b>Tocá "Cargar usuarios desde tickets" y se arma la lista con todos los que pidieron soporte.</div>`}</div>`;
 }
 async function guardarPersonaCampo(el) {
@@ -3405,6 +3415,34 @@ document.addEventListener('click', async e => {
   if (a === 'slackTicket') { const m = slackLista()[+el.dataset.i]; return nuevoTicket({ usuario: m.autor, ticket: m.texto.slice(0, 300), origen: 'Slack' }); }
   if (a === 'nuevoEq') return abrirEquipo(null);
   if (a === 'guardarEq') return guardarEq(el.dataset.f);
+  if (a === 'borrarReg') {
+    if (!confirmar2(el, '¿Seguro? Tocá de nuevo')) return;
+    const c = el.dataset.c, r = (S.col[c] || []).find(x => String(x._fila) === el.dataset.f); if (!r) return;
+    el.disabled = true;
+    try { S.col[c] = await api('borrarRegistro', c, +el.dataset.f, r.ID || ''); cerrarSheet(); renderNav(); render(); toast('Eliminado'); } catch (er) { el.disabled = false; falla(er); }
+    return;
+  }
+  if (a === 'licLiberar') {
+    const r = (S.col.Licencias || []).find(x => String(x._fila) === el.dataset.f); if (!r) return;
+    if (!confirmar2(el, '¿Desasignar?')) return;
+    el.disabled = true;
+    try { S.col.Licencias = await api('guardarRegistro', 'Licencias', { _fila: r._fila, Persona: '', Email: '', Estado: 'Libre', Notas: [r.Notas, 'Antes: ' + r.Persona + ' (hasta ' + fmtF(hoyISO()) + ')'].filter(Boolean).join('\n') }); cerrarSheet(); render(); toast(r.Producto + ' de ' + r.Persona + ' quedó libre'); } catch (er) { el.disabled = false; falla(er); }
+    return;
+  }
+  if (a === 'borrarEq') {
+    if (!confirmar2(el, '¿Seguro? Tocá de nuevo')) return;
+    const C = S.inv.columnas, it = S.inv.items.find(i => String(i._fila) === el.dataset.f); if (!it) return;
+    el.disabled = true;
+    try { S.inv = await api('borrarEquipo', +el.dataset.f, it[colLike(C, /^id$/i)] || ''); cerrarSheet(); render(); toast('Equipo eliminado'); } catch (er) { el.disabled = false; falla(er); }
+    return;
+  }
+  if (a === 'borrarPer') {
+    const p = (S.boot.personas || []).find(x => String(x.fila) === el.dataset.f); if (!p) return;
+    if (!confirmar2(el, '¿Sacar?')) return;
+    el.disabled = true;
+    try { S.boot.personas = await api('borrarPersona', +el.dataset.f, p.usuario); prep(); render(); toast(p.usuario + ' salió de la lista'); } catch (er) { el.disabled = false; falla(er); }
+    return;
+  }
   if (a === 'bajaEq') { const c = colLike(S.inv.columnas, /^estado/i); return guardarEq(el.dataset.f, { [c]: 'Dado de baja' }); }
   if (a === 'sembrar') { el.disabled = true; try { S.boot.personas = await api('sembrarPersonas'); prep(); render(); toast('Usuarios cargados'); } catch (er) { el.disabled = false; falla(er); } return; }
   if (a === 'nuevaPersona') { sheet(`<div class="sh"><h2>Agregar persona</h2><button class="btn ghost x" data-act="cerrar">${ic('close')}</button></div><div class="sb"><div class="f"><label>Nombre y apellido</label><input id="np_n"></div><div class="f2"><div class="f"><label>Sector</label><input id="np_s"></div><div class="f"><label>Empresa</label><select id="np_e"><option>ACME</option><option>ACME SUR</option><option>PARTNER</option></select></div></div></div><div class="sf"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="crearPersona">Agregar</button></div>`); setTimeout(() => $('#np_n').focus(), 60); return; }
