@@ -830,7 +830,7 @@ function contarNums() {
 function slackAbajo() {
   const m = S.msg, L = m.hiloTs ? m.hiloMsgs : m.canalMsgs, cb = $('#main .conv-body');
   if (!cb || !L) return;
-  if (m.sEntra) { cb.classList.add('entra'); m.sEntra = false; }
+  if (m.sEntra) { cb.classList.add('entra'); cb.addEventListener('animationend', () => cb.classList.remove('entra'), { once: true }); m.sEntra = false; }
   if (m.sNuevo) { const b = cb.querySelectorAll('.bubble'); if (b.length) b[b.length - 1].classList.add('nuevo'); m.sNuevo = false; }
   if (m.sAbajo) { cb.scrollTop = cb.scrollHeight; m.sAbajo = false; }
 }
@@ -1302,7 +1302,8 @@ function renderSuave() {
   const main = $('#main'), a = document.activeElement;
   const foco = a && a.id && main.contains(a) ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
   const vals = [...main.querySelectorAll('input[id],textarea[id]')].filter(x => x.type !== 'file' && x.type !== 'checkbox').map(x => [x.id, x.value]);
-  const clave = x => x.tagName + '|' + x.id + '|' + x.className;
+  /* Las clases de animación (entra, nuevo, llego…) no cuentan: si no, el chat recién abierto perdía su posición y saltaba al principio. */
+  const clave = x => x.tagName + '|' + x.id + '|' + String(x.className).split(/\s+/).filter(c => c && !/^(entra|nuevo|llego|cambia|avisa|on|sel)$/.test(c)).sort().join(' ');
   const scrolls = el => { const r = {}; el.querySelectorAll('*').forEach(x => { if (x.scrollHeight > x.clientHeight + 2) { const k = clave(x); (r[k] = r[k] || []).push(x); } }); return r; };
   const antes = {}; Object.entries(scrolls(main)).forEach(([k, L]) => { antes[k] = L.map(x => ({ top: x.scrollTop, abajo: x.scrollTop + x.clientHeight >= x.scrollHeight - 6 })); });
   const wy = window.scrollY;
