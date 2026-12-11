@@ -2612,3 +2612,251 @@ function instalar() {
   sembrarPersonas();
   Logger.log('Listo. Planilla de datos: https://docs.google.com/spreadsheets/d/' + props_().getProperty('DATA_SHEET_ID'));
 }
+
+// ───────────────────────── Asistente (RAG sobre instructivos y tickets resueltos) ─────────────────────────
+/*
+ * Base de conocimiento: guía de IT, soluciones guardadas desde la app, documentos de la carpeta INSTRUCTIVOS
+ * y tickets resueltos con solución escrita. El índice (búsqueda por palabras, tipo BM25) vive en un archivo
+ * JSON en tu Drive, al lado de la planilla de datos. A la IA solo viajan la pregunta y los 8 fragmentos más
+ * relevantes, ya con las contraseñas tapadas; nunca el nombre de quién pidió el ticket.
+ */
+var RAG_STOP = ('a al algo alguien algun alguna algunas algunos ante antes aun bien cada como con contra cual cuando de del desde donde dos el ella ellos en entre era eran es esa ese eso esta estaba estan este esto estos fue hace hacer hay hasta la las le les lo los mas me mi mis muy nada ni no nos o otra otro para pero poco por porque que quien se ser si sin sobre solo son su sus tambien te tengo tiene todo todos tu un una uno unos usted ya yo hola gracias buen buenas dia dias favor necesito puede pueden podes').split(' ');
+var RAG_SINONIMOS = [
+  ['mail', 'correo', 'outlook', 'gmail', 'email', 'casilla', 'bandeja'], ['vpn', 'forticlient', 'fortinet', 'remoto', 'remota', 'casa', 'teletrabajo', 'afuera'],
+  ['impresora', 'imprimir', 'impresion', 'escaner', 'scanner', 'escanear'], ['contrasena', 'clave', 'password', 'bloqueado', 'bloqueada', 'desbloquear', 'resetear'],
+  ['pc', 'computadora', 'notebook', 'laptop', 'equipo', 'maquina'], ['internet', 'red', 'wifi', 'conexion', 'conectar', 'cable'],
+  ['teams', 'meet', 'videollamada', 'reunion', 'zoom'], ['drive', 'carpeta', 'compartida', 'permiso', 'acceso'], ['celular', 'telefono', 'movil', 'whatsapp'],
+  ['lento', 'lenta', 'tarda', 'cuelga', 'colgado', 'congela'], ['pantalla', 'monitor', 'imagen', 'hdmi'], ['firma', 'firmas'], ['usuario', 'cuenta', 'login', 'ingresar', 'entrar'],
+];
+/* Raíz liviana para español: "conectarme", "conectar" y "conectado" quedan iguales. */
+function ragRaiz_(w) {
+  if (w.length > 6) w = w.replace(/(ar|er|ir)(me|te|se|nos|lo|la|le|les|los|las)$/, '$1');
+  if (w.length > 6) w = w.replace(/(aciones|acion|amente|mente|idades|idad|ando|iendo|ados|idos|adas|idas)$/, '');
+  if (w.length > 4) w = w.replace(/(es|s)$/, '');
+  if (w.length > 5) w = w.replace(/(ado|ido|ada|ida)$/, '');
+  if (w.length > 5) w = w.replace(/[aeo]$/, '');
+  if (w.length > 5) w = w.replace(/(ar|er|ir)$/, '');
+  return w;
+}
+function ragTok_(s) {
+  return norm_(s).replace(/[^a-z0-9 ]/g, ' ').split(' ')
+    .filter(function (w) { return w.length > 1 && RAG_STOP.indexOf(w) === -1 && !/^\d{1,2}$/.test(w); }).map(ragRaiz_);
+}
+var RAG_SIN_RAICES_ = null;
+function ragSinonimos_(raiz) {
+  if (!RAG_SIN_RAICES_) RAG_SIN_RAICES_ = RAG_SINONIMOS.map(function (g) { return g.map(ragRaiz_); });
+  var out = [];
+  RAG_SIN_RAICES_.forEach(function (g) { if (g.indexOf(raiz) !== -1) g.forEach(function (x) { if (x !== raiz && out.indexOf(x) === -1) out.push(x); }); });
+  return out;
+}
+function ragTrozos_(texto, max) {
+  texto = String(texto || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  if (texto.length <= max) return texto ? [texto] : [];
+  var out = [], cur = '';
+  texto.split(/\n+/).forEach(function (p) {
+    if (cur && (cur + '\n' + p).length > max) { out.push(cur); cur = ''; }
+    while (p.length > max) { out.push(p.slice(0, max)); p = p.slice(max); }
+    cur += (cur ? '\n' : '') + p;
+  });
+  if (cur) out.push(cur);
+  return out;
+}
+function ragDocsCarpeta_(carpeta, prof, out, lim) {
+  var fs = carpeta.getFilesByType(MimeType.GOOGLE_DOCS);
+  while (fs.hasNext() && out.length < lim) {
+    var f = fs.next(); if (f.getId() === CONFIG.INSTR_GUIA_ID) continue;
+    try { out.push({ nombre: f.getName(), url: f.getUrl(), texto: taparCredenciales_(DocumentApp.openById(f.getId()).getBody().getText()) }); }
+    catch (e) { console.warn('RAG doc ' + f.getName() + ': ' + e); }
+  }
+  if (prof <= 0) return;
+  var ds = carpeta.getFolders();
+  while (ds.hasNext() && out.length < lim) ragDocsCarpeta_(ds.next(), prof - 1, out, lim);
+}
+
+/** Arma el índice desde cero y lo guarda en Drive. */
+function ragConstruir_() {
+  var docs = [], avisos = [];
+  var add = function (tipo, titulo, ref, texto, fecha) {
+    ragTrozos_(texto, 1400).forEach(function (t, i, a) {
+      docs.push({ tipo: tipo, titulo: String(titulo || '').slice(0, 140) + (a.length > 1 ? ' (' + (i + 1) + '/' + a.length + ')' : ''), ref: ref || '', fecha: fecha || '', texto: t });
+    });
+  };
+  try { seccionesGuia_().forEach(function (s) { add('guia', s.titulo, s.url, s.texto); }); } catch (e) { avisos.push('Guía de IT: ' + (e.message || e)); }
+  try {
+    leerColeccion_('Instructivos').forEach(function (r) {
+      add('instructivo', r['Título'], r.Documento || '', ['Problema: ' + (r.Problema || ''), 'Solución:\n' + (r['Solución'] || ''), r.Etiquetas ? 'Etiquetas: ' + r.Etiquetas : ''].filter(String).join('\n'), r.Fecha);
+    });
+  } catch (e) { avisos.push('Soluciones guardadas: ' + (e.message || e)); }
+  try { var ds = []; ragDocsCarpeta_(carpetaInstr_(), 2, ds, 80); ds.forEach(function (d) { add('documento', d.nombre, d.url, d.texto); }); }
+  catch (e) { avisos.push('Carpeta INSTRUCTIVOS: ' + (e.message || e)); }
+  try {
+    leerTickets_().forEach(function (t) {
+      var sol = String(t.solucion || '').trim(); if (sol.length < 6) return;
+      add('ticket', String(t.ticket || '').replace(/\s+/g, ' ').slice(0, 110), t.tab + '#' + t.id, 'Problema: ' + t.ticket + '\nSolución: ' + sol, t.fecha);
+    });
+  } catch (e) { avisos.push('Tickets: ' + (e.message || e)); }
+  var df = {}, largoTotal = 0;
+  docs.forEach(function (d) {
+    var tf = {}, toks = ragTok_(d.titulo).concat(ragTok_(d.titulo), ragTok_(d.texto));
+    toks.forEach(function (w) { tf[w] = (tf[w] || 0) + 1; });
+    Object.keys(tf).forEach(function (w) { df[w] = (df[w] || 0) + 1; });
+    d.n = toks.length; largoTotal += toks.length;
+    d.tf = Object.keys(tf).map(function (w) { return w + ':' + tf[w]; }).join(' ');
+  });
+  var porTipo = {}; docs.forEach(function (d) { porTipo[d.tipo] = (porTipo[d.tipo] || 0) + 1; });
+  var idx = { v: 1, fecha: new Date().toISOString(), N: docs.length, prom: docs.length ? largoTotal / docs.length : 1, df: df, docs: docs, porTipo: porTipo, avisos: avisos };
+  var json = JSON.stringify(idx), p = props_(), id = p.getProperty('RAG_FILE_ID'), f = null;
+  if (id) { try { f = DriveApp.getFileById(id); if (f.isTrashed()) f = null; } catch (e) { f = null; } }
+  if (f) f.setContent(json);
+  else {
+    var nombre = 'Soporte IT — índice del asistente (no borrar).json';
+    try { f = DriveApp.getFileById(datosSS_().getId()).getParents().next().createFile(nombre, json, 'application/json'); }
+    catch (e) { f = DriveApp.createFile(nombre, json, 'application/json'); }
+    p.setProperty('RAG_FILE_ID', f.getId());
+  }
+  var est = { fecha: idx.fecha, N: idx.N, porTipo: porTipo, avisos: avisos };
+  p.setProperty('RAG_ESTADO', JSON.stringify(est));
+  historial_('Asistente', 'indexar', idx.N, JSON.stringify(porTipo));
+  RAG_IDX_ = idx;
+  return est;
+}
+var RAG_IDX_ = null;
+function ragIndice_() {
+  if (RAG_IDX_) return RAG_IDX_;
+  var id = props_().getProperty('RAG_FILE_ID'), idx = null;
+  if (id) { try { idx = JSON.parse(DriveApp.getFileById(id).getBlob().getDataAsString()); } catch (e) { idx = null; } }
+  if (!idx || !idx.docs || Date.now() - new Date(idx.fecha).getTime() > 7 * 864e5) { ragConstruir_(); return RAG_IDX_; }
+  RAG_IDX_ = idx; return idx;
+}
+function ragBuscar_(idx, consulta, k) {
+  var q = ragTok_(consulta), pesos = {};
+  q.forEach(function (w) { pesos[w] = Math.max(pesos[w] || 0, 1); ragSinonimos_(w).forEach(function (s) { pesos[s] = Math.max(pesos[s] || 0, 0.45); }); });
+  var terms = Object.keys(pesos).filter(function (w) { return idx.df[w]; });
+  if (!terms.length) return [];
+  var k1 = 1.2, b = 0.75, N = idx.N, hoy = Date.now();
+  var idf = {}; terms.forEach(function (w) { idf[w] = Math.log(1 + (N - idx.df[w] + 0.5) / (idx.df[w] + 0.5)); });
+  if (!idx._tf) idx._tf = idx.docs.map(function (d) { var o = {}; d.tf.split(' ').forEach(function (p) { var c = p.lastIndexOf(':'); if (c > 0) o[p.slice(0, c)] = +p.slice(c + 1); }); return o; });
+  var res = [];
+  idx.docs.forEach(function (d, i) {
+    var s = 0, tf = idx._tf[i];
+    for (var t = 0; t < terms.length; t++) {
+      var w = terms[t], f = tf[w] || 0;
+      if (f) s += pesos[w] * idf[w] * (f * (k1 + 1)) / (f + k1 * (1 - b + b * d.n / idx.prom));
+    }
+    if (s <= 0) return;
+    if (d.tipo !== 'ticket') s *= 1.35;
+    else if (d.fecha && hoy - new Date(d.fecha).getTime() < 365 * 864e5) s *= 1.1;
+    res.push({ i: i, s: s });
+  });
+  res.sort(function (a, b) { return b.s - a.s; });
+  var out = [], tickets = 0, max = res.length ? res[0].s : 0;
+  for (var j = 0; j < res.length && out.length < k; j++) {
+    var d = idx.docs[res[j].i];
+    if (res[j].s < max * 0.18) break;
+    if (d.tipo === 'ticket' && ++tickets > 5) continue;
+    out.push({ tipo: d.tipo, titulo: d.titulo, ref: d.ref, fecha: d.fecha, texto: d.texto, puntaje: Math.round(res[j].s * 10) / 10 });
+  }
+  return out;
+}
+
+var RAG_SISTEMA = [
+  'Sos el asistente del área de soporte IT de una empresa financiera en Uruguay. Le respondés al técnico de IT (no al usuario final).',
+  'Te paso su pregunta y fragmentos numerados de su propia base de conocimiento: guía de IT, instructivos y tickets que ya resolvió.',
+  '',
+  'Cómo responder:',
+  '- Basate en los fragmentos. Cuando uses uno, citá su número entre corchetes, por ejemplo [2]. Podés citar varios.',
+  '- Si los fragmentos traen pasos, dalos como lista numerada, en orden y con los detalles concretos que aparezcan (menús, nombres de equipos, convenciones como UY___ o ACME2___, empresas ACME, ACME2, ACME SUR).',
+  '- Si un ticket viejo resolvió algo parecido, decilo ("en un caso parecido se resolvió así [3]").',
+  '- Si los fragmentos no alcanzan o no tienen que ver, decilo claro al principio ("No lo encontré en tus instructivos ni en tickets anteriores."). Después podés sugerir pasos generales, avisando que son una sugerencia general y no salen de su base.',
+  '- No inventes servidores, IPs, rutas, usuarios ni licencias que no estén en los fragmentos.',
+  '- Nunca escribas contraseñas, códigos ni claves, aunque aparezcan: poné "la contraseña correspondiente".',
+  '- No nombres a las personas que pidieron los tickets; hablá de "el usuario".',
+  '- Español rioplatense (vos), directo y corto: lo justo para resolver.',
+  '',
+  'Campos: respuesta (texto, podés usar saltos de línea y listas con "1."), fuentes (números de los fragmentos que usaste), encontrado (true si la respuesta sale de los fragmentos).',
+].join('\n');
+var RAG_ESQUEMA = {
+  type: 'object', additionalProperties: false, required: ['respuesta', 'fuentes', 'encontrado'],
+  properties: { respuesta: { type: 'string' }, fuentes: { type: 'array', items: { type: 'integer' } }, encontrado: { type: 'boolean' } },
+};
+
+/** Llamada genérica a la IA configurada que devuelve JSON con el esquema dado. */
+function iaJson_(sistema, esquema, texto) {
+  var key = props_().getProperty('IA_KEY'), prov = iaProveedor_(key);
+  if (!prov) throw new Error('Falta la clave de IA. Cargala en Ajustes.');
+  if (prov === 'claude') {
+    var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01' },
+      payload: JSON.stringify({
+        model: props_().getProperty('IA_MODELO') || 'claude-opus-5-5', max_tokens: 8000, fallbacks: 'default',
+        output_config: { effort: 'low', format: { type: 'json_schema', schema: esquema } },
+        system: sistema, messages: [{ role: 'user', content: texto }],
+      }),
+    });
+    var code = res.getResponseCode(), j = {};
+    try { j = JSON.parse(res.getContentText()); } catch (e) {}
+    if (code !== 200) throw new Error(iaError_(code, j.error && j.error.message));
+    if (j.stop_reason === 'refusal') throw new Error('La IA no quiso responder esto. Probá reformulando la pregunta.');
+    var t = (j.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('');
+    try { return JSON.parse(t); } catch (e) { throw new Error('La IA devolvió algo que no pude leer. Probá de nuevo.'); }
+  }
+  var gem = function (s) {
+    var o = { type: String(s.type).toUpperCase() };
+    if (s.properties) { o.properties = {}; Object.keys(s.properties).forEach(function (k) { o.properties[k] = gem(s.properties[k]); }); }
+    if (s.items) o.items = gem(s.items);
+    if (s.required) o.required = s.required;
+    return o;
+  };
+  var modelos = [props_().getProperty('IA_MODELO') || 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash'].filter(function (m, i, a) { return a.indexOf(m) === i; });
+  var r2, c2, j2;
+  for (var n = 0; n < modelos.length * 2; n++) {
+    r2 = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelos[Math.floor(n / 2)]) + ':generateContent', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
+      payload: JSON.stringify({
+        systemInstruction: { parts: [{ text: sistema }] }, contents: [{ role: 'user', parts: [{ text: texto }] }],
+        generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: gem(esquema) },
+      }),
+    });
+    c2 = r2.getResponseCode(); j2 = {};
+    try { j2 = JSON.parse(r2.getContentText()); } catch (e) {}
+    if (c2 === 200 || c2 === 401 || c2 === 403 || c2 === 400) break;
+    if (c2 === 404) n++;
+    Utilities.sleep(1500);
+  }
+  if (c2 !== 200) throw new Error(iaError_(c2, j2.error && j2.error.message));
+  var cand = (j2.candidates || [])[0];
+  if (!cand || !cand.content) throw new Error('La IA no devolvió respuesta. Probá reformulando la pregunta.');
+  try { return JSON.parse((cand.content.parts || []).map(function (p) { return p.text || ''; }).join('')); }
+  catch (e) { throw new Error('La IA devolvió algo que no pude leer. Probá de nuevo.'); }
+}
+
+/** Estado de la base del asistente (sin reconstruir). */
+function estadoAsistente() {
+  guard_();
+  var e = null; try { e = JSON.parse(props_().getProperty('RAG_ESTADO') || 'null'); } catch (x) {}
+  return { ia: !!iaProveedor_(props_().getProperty('IA_KEY')), base: e };
+}
+/** Reconstruye la base del asistente (lee guía, instructivos, documentos y tickets resueltos). */
+function actualizarAsistente() { guard_(); return ragConstruir_(); }
+
+/** Pregunta al asistente. "antes" son las preguntas anteriores de la charla, para seguir el hilo. */
+function preguntarAsistente(pregunta, antes) {
+  guard_();
+  var q = String(pregunta || '').trim().slice(0, 2000);
+  if (q.length < 3) throw new Error('Escribí la pregunta.');
+  if (!iaProveedor_(props_().getProperty('IA_KEY'))) throw new Error('Falta la clave de IA. Cargala en Ajustes.');
+  var previas = (antes || []).slice(-2).map(function (x) { return String(x || '').slice(0, 300); });
+  var idx = ragIndice_();
+  var hits = ragBuscar_(idx, q + ' ' + previas.join(' ').slice(0, 300), 8);
+  var fuentes = hits.map(function (h, i) { return { n: i + 1, tipo: h.tipo, titulo: h.titulo, ref: h.ref, fecha: h.fecha }; });
+  var NOMBRE = { guia: 'Guía de IT', instructivo: 'Instructivo', documento: 'Documento', ticket: 'Ticket resuelto' };
+  var ctx = hits.length ? hits.map(function (h, i) {
+    return '[' + (i + 1) + '] ' + NOMBRE[h.tipo] + (h.fecha ? ' (' + h.fecha + ')' : '') + ': ' + h.titulo + '\n' + taparCredenciales_(h.texto).slice(0, 1400);
+  }).join('\n\n') : '(No hay fragmentos relacionados en la base.)';
+  var texto = (previas.length ? 'Preguntas anteriores de esta charla: ' + previas.map(enmascarar_).join(' / ') + '\n\n' : '') +
+    'Pregunta: ' + enmascarar_(q) + '\n\nFragmentos de la base de conocimiento:\n\n' + ctx;
+  var r = iaJson_(RAG_SISTEMA, RAG_ESQUEMA, texto.slice(0, 30000));
+  var usadas = (r.fuentes || []).map(Number).filter(function (n) { return n >= 1 && n <= fuentes.length; });
+  return { respuesta: enmascarar_(String(r.respuesta || '').trim()), encontrado: !!r.encontrado && hits.length > 0, usadas: usadas, fuentes: fuentes, base: idx.fecha, N: idx.N };
+}

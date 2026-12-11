@@ -120,6 +120,11 @@ select.sel{appearance:none;-webkit-appearance:none;border:0;background:var(--fil
 .chip.pend{background:var(--warn-soft);color:var(--warn)}
 .chip.crit{background:var(--crit-soft);color:var(--crit)}
 .chip.acc{background:var(--accent-soft);color:var(--accent)}
+.asturno{margin-bottom:22px}.asyo{margin-left:auto;max-width:78%;width:fit-content;background:var(--accent);color:#fff;padding:9px 14px;border-radius:16px 16px 4px 16px;white-space:pre-wrap}
+.asres{margin-top:12px;line-height:1.6;max-width:92%}.ascita{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin:0 2px;border-radius:9px;background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:600;cursor:pointer;vertical-align:1px;text-decoration:none}
+.asfs{display:flex;flex-direction:column;gap:6px}.asf{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:var(--fill);border:0;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer;text-decoration:none;min-width:0}.asf:hover{filter:brightness(.97)}
+.asf .asn{width:18px;height:18px;border-radius:9px;background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:600;display:grid;place-items:center;flex:none}.asf svg{width:15px;height:15px;flex:none;color:var(--text2)}.asf .ast{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.asf .asm{color:var(--text3);font-size:12px;white-space:nowrap}
+.asf.marcada{outline:2px solid var(--accent)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
 table.tb{width:100%;border-collapse:collapse;font-size:13.5px}
 .tb th{text-align:left;font-weight:500;color:var(--text2);font-size:12px;padding:8px 10px;border-bottom:1px solid var(--sep);white-space:nowrap;position:sticky;top:0;background:var(--card)}
@@ -813,6 +818,9 @@ window.__avisos = { configurado: true, url: '#', puedePublicar: true, visto: 0, 
     guardarPrefs: p => { window.__prefs = p; return espera(p); },
     getPulso: o => { window.__hilos = hilos; window.__pulsoN = (window.__pulsoN || 0) + 1; window.__pulsoIds = o.slack; window.__pulsoO = o; const r = { mail: String(window.__hist || 1), slack: window.__slackPulso || null }; if (o.avisos && window.__mailNuevos && o.mailAntes && o.mailAntes !== r.mail) r.mailNuevos = window.__mailNuevos; if (o.jiraDesde && window.__jiraAv) r.jira = window.__jiraAv; return espera(r, 80); },
     getSlackPresencia: c => espera({ activo: c.length % 2 === 0, estado: 'En reunión', emoji: ':calendar:', noMolestar: false, zona: 'America/Montevideo' }, 300),
+    estadoAsistente: () => espera({ ia: true, base: { fecha: new Date(Date.now() - 2 * 3600e3).toISOString(), N: 812, porTipo: { guia: 24, instructivo: 18, documento: 40, ticket: 730 }, avisos: [] } }, 200),
+    actualizarAsistente: () => espera({ fecha: new Date().toISOString(), N: 815, porTipo: { guia: 24, instructivo: 18, documento: 40, ticket: 733 }, avisos: [] }, 900),
+    preguntarAsistente: (q, antes) => espera({ respuesta: 'Esto ya pasó antes y se resolvió así [1]:\n1. Abrí Servicios y reiniciá **Cola de impresión**.\n2. Borrá los trabajos trabados en C:\\Windows\\System32\\spool\\PRINTERS.\n3. Volvé a mandar la impresión. Si es la del piso 2, revisá también la guía [2].', encontrado: true, usadas: [1, 2], fuentes: [{ n: 1, tipo: 'ticket', titulo: 'La impresora no imprime, queda en cola', ref: tickets[0] ? tickets[0].tab + '#' + tickets[0].id : '', fecha: '2026-11-03' }, { n: 2, tipo: 'guia', titulo: '7. IMPRESORAS', ref: '#', fecha: '' }, { n: 3, tipo: 'ticket', titulo: 'No escanea a la carpeta', ref: 'x#1', fecha: '2025-08-01' }], base: new Date().toISOString(), N: 812 }, 900),
     buscarSlack: q => espera([{ canal: 'C1', canalNombre: '#soporte', dm: false, autor: 'Tomás Benítez', texto: 'El correo no anda desde la mañana, ' + q, ts: String(Date.now() / 1000 - 86400 * 3), hilo: '' }, { canal: 'D1', canalNombre: 'Mariela', dm: true, autor: 'Mariela', texto: 'Gracias por lo de la impresora ' + q, ts: String(Date.now() / 1000 - 7200), hilo: '' }], 120),
     getCalendario: (d, h) => espera({ eventos: (window.__ev || []).filter(e => e.inicio.slice(0, 10) <= h && (e.fin || e.inicio).slice(0, 10) >= d).sort((x, y) => x.inicio.localeCompare(y.inicio)), general: window.__gen }),
     crearEvento: d => { window.__ultEv = d; const fin = d.fechaFin || d.fecha; const e = { id: 'ev' + Math.random(), cal: d.cal, titulo: d.titulo, todoElDia: !!d.todoElDia, inicio: d.todoElDia ? d.fecha : new Date(d.fecha + 'T' + d.horaIni).toISOString(), fin: d.todoElDia ? fin : new Date(fin + 'T' + d.horaFin).toISOString(), lugar: d.lugar, desc: d.desc, color: d.color || '', recurrente: !!d.repetir }; e.k = e.id + '|' + e.inicio; window.__ev.push(e); return espera(e); },
@@ -949,7 +957,7 @@ const S = {
   st: { anio: String(new Date().getFullYear()), empresa: 'todas' },
   msg: { tab: 'gmail', gfiltro: 'todos', gmail: null, hilo: null, hiloId: null, slack: null, canal: null, canalMsgs: null, rpMail: '', rpSlack: '', hiloTs: null, hiloAutor: '', hiloMsgs: null, sAdj: [], grabando: null, gq: '', rp: { cc: '', cco: '', verCc: false, adj: [] }, etiquetas: null, plantillas: null },
   inv: null, invQ: '', invTipo: 'todos', invEstado: 'todos', invVista: 'stock', stock: null, stockQ: '',
-  licQ: '', licProd: 'todos', instr: null, instrQ: '', sugKey: null, perQ: '', perSect: 'todos', perEmp: 'todas', perEst: 'activos', perVista: 'area', tablas: {}, col: null, venFiltro: '90', prestFiltro: 'activos', altasFiltro: 'curso', jira: null, jiraFiltro: 'abiertos',
+  licQ: '', licProd: 'todos', instr: null, instrQ: '', sugKey: null, perQ: '', as: { hist: [], q: '', est: null }, perSect: 'todos', perEmp: 'todas', perEst: 'activos', perVista: 'area', tablas: {}, col: null, venFiltro: '90', prestFiltro: 'activos', altasFiltro: 'curso', jira: null, jiraFiltro: 'abiertos',
   notif: null, nf: 'todo', av: null,
   cal: { mes: new Date().toISOString().slice(0, 7), data: null, clave: null, cargando: null, error: '', ver: 'todos' }, agenda: null,
 };
@@ -974,11 +982,11 @@ function prep() {
 const pendientes = () => S.T.filter(t => t.pend).sort((a, b) => (b.dias || 0) - (a.dias || 0));
 
 /* ───────────── Navegación ───────────── */
-const COLV = { inicio: ['#5ac8fa', '#007aff'], avisos: ['#ffb35c', '#ff6a3d'], calendario: ['#ff7b9c', '#e8335a'], tickets: ['#ffb340', '#ff7a00'], mensajes: ['#5fe07c', '#21a83f'], stats: ['#c58bff', '#8e4dff'], inventario: ['#5ee0d2', '#00a8a0'], prestamos: ['#8e9bff', '#5856d6'], vencimientos: ['#ff8a80', '#ff3b30'], licencias: ['#ffd60a', '#ff9f0a'], instructivos: ['#9be15d', '#30a14e'], jsm: ['#6aa8ff', '#1868db'], altas: ['#ff8ec7', '#ff2d78'], proveedores: ['#e0b77a', '#a2723c'], personas: ['#7fd8ff', '#0a9bd6'], ajustes: ['#b8b8c2', '#7c7c88'], tema: ['#6e6e8c', '#2f2f45'] };
+const COLV = { inicio: ['#5ac8fa', '#007aff'], avisos: ['#ffb35c', '#ff6a3d'], calendario: ['#ff7b9c', '#e8335a'], tickets: ['#ffb340', '#ff7a00'], mensajes: ['#5fe07c', '#21a83f'], stats: ['#c58bff', '#8e4dff'], inventario: ['#5ee0d2', '#00a8a0'], prestamos: ['#8e9bff', '#5856d6'], vencimientos: ['#ff8a80', '#ff3b30'], licencias: ['#ffd60a', '#ff9f0a'], instructivos: ['#9be15d', '#30a14e'], asistente: ['#a5b4ff', '#6e56f8'], jsm: ['#6aa8ff', '#1868db'], altas: ['#ff8ec7', '#ff2d78'], proveedores: ['#e0b77a', '#a2723c'], personas: ['#7fd8ff', '#0a9bd6'], ajustes: ['#b8b8c2', '#7c7c88'], tema: ['#6e6e8c', '#2f2f45'] };
 const ntile = (k, i) => `<span class="nt" style="--c1:${COLV[k][0]};--c2:${COLV[k][1]}">${ic(i, 2)}</span>`;
 const tic = (k, i) => `<span class="ti" style="--c1:${COLV[k][0]};--c2:${COLV[k][1]}">${ic(i, 2.2)}</span>`;
 const VISTAS = [
-  ['inicio', 'Inicio', 'home', 'Soporte'], ['avisos', 'Avisos', 'bell'], ['calendario', 'Calendario', 'cal'], ['tickets', 'Tickets', 'ticket'], ['jsm', 'Ticket Jira', 'plus'], ['mensajes', 'Mensajes', 'chat'], ['stats', 'Estadísticas', 'chart'], ['instructivos', 'Instructivos', 'book'],
+  ['inicio', 'Inicio', 'home', 'Soporte'], ['avisos', 'Avisos', 'bell'], ['calendario', 'Calendario', 'cal'], ['tickets', 'Tickets', 'ticket'], ['jsm', 'Ticket Jira', 'plus'], ['mensajes', 'Mensajes', 'chat'], ['stats', 'Estadísticas', 'chart'], ['instructivos', 'Instructivos', 'book'], ['asistente', 'Asistente', 'spark'],
   ['inventario', 'Inventario', 'box', 'Activos'], ['prestamos', 'Préstamos', 'swap'], ['vencimientos', 'Vencimientos', 'cal'], ['licencias', 'Licencias', 'key'],
   ['altas', 'Altas y bajas', 'person', 'Gestión'], ['proveedores', 'Proveedores', 'truck'], ['personas', 'Personas', 'people'], ['ajustes', 'Ajustes', 'gear'],
 ];
@@ -1016,7 +1024,7 @@ function navPill() {
 function go(v) { const igual = S.view === v; if (!igual) contarNums.ya = {}; S.view = v; renderNav(); render(!igual); window.scrollTo({ top: 0, behavior: igual ? 'smooth' : 'auto' }); if (v === 'mensajes' && S.msg.gmail && Date.now() - (S.msg.gmailT || 0) > 60000) refrescoMail(); }
 function render(anim) {
   const m = $('#main');
-  const f = { inicio: vInicio, avisos: vAvisos, calendario: vCalendario, tickets: vTickets, mensajes: vMensajes, stats: vStats, inventario: vInventario, prestamos: vPrestamos, vencimientos: vVencimientos, licencias: vLicencias, instructivos: vInstructivos, jsm: vJsm, altas: vAltas, proveedores: vProveedores, personas: vPersonas, ajustes: vAjustes }[S.view];
+  const f = { inicio: vInicio, avisos: vAvisos, calendario: vCalendario, tickets: vTickets, mensajes: vMensajes, stats: vStats, inventario: vInventario, prestamos: vPrestamos, vencimientos: vVencimientos, licencias: vLicencias, instructivos: vInstructivos, asistente: vAsistente, jsm: vJsm, altas: vAltas, proveedores: vProveedores, personas: vPersonas, ajustes: vAjustes }[S.view];
   /* La lista de la izquierda (mails o chats) no vuelve al principio cuando abrís algo: se guarda dónde estaba. */
   const lp = m.querySelector('.split>.pane'), cl = [S.view, S.msg.tab, S.msg.gfiltro, S.msg.gq].join('|'), lt = lp && render.cl === cl ? lp.scrollTop : 0;
   const cb = render.cambio || ''; render.cambio = '';
@@ -1787,7 +1795,7 @@ function abrirTicket(key) {
     <div class="f"><label>Solución</label><textarea id="tsol" placeholder="Qué se hizo para resolverlo (no escribas contraseñas)">${esc(t.solucion)}</textarea></div>
     <div class="note">${ic('lock', 2).replace('<svg', '<svg width="13" height="13" style="vertical-align:-2px"')} Si una contraseña aparece en el texto, la app la muestra tapada.</div>
   </div>
-  <div class="sf"><div style="margin-right:auto;display:flex;gap:8px;flex-wrap:wrap">${LIC_RX.test(t.ticket || '') ? `<button class="btn" data-act="licTicket" data-k="${esc(key)}">${ic('key', 2)} Registrar licencia</button>` : ''}<button class="btn" data-act="instr" data-k="${esc(key)}">${ic('book', 2)} Guardar como instructivo</button></div><button class="btn" data-act="guardarSol" data-k="${esc(key)}">Guardar solución</button>${t.ok ? `<button class="btn" data-act="reabrir" data-k="${esc(key)}">Reabrir</button>` : `<button class="btn pri" data-act="resolver" data-k="${esc(key)}">${ic('check', 2.4)} Marcar resuelto</button>`}</div>`);
+  <div class="sf"><div style="margin-right:auto;display:flex;gap:8px;flex-wrap:wrap">${LIC_RX.test(t.ticket || '') ? `<button class="btn" data-act="licTicket" data-k="${esc(key)}">${ic('key', 2)} Registrar licencia</button>` : ''}<button class="btn" data-act="instr" data-k="${esc(key)}">${ic('book', 2)} Guardar como instructivo</button>${S.boot.integraciones.ia && !t.ok ? `<button class="btn" data-act="asTicket" data-k="${esc(key)}">${ic('spark', 2)} Preguntar al asistente</button>` : ''}</div><button class="btn" data-act="guardarSol" data-k="${esc(key)}">Guardar solución</button>${t.ok ? `<button class="btn" data-act="reabrir" data-k="${esc(key)}">Reabrir</button>` : `<button class="btn pri" data-act="resolver" data-k="${esc(key)}">${ic('check', 2.4)} Marcar resuelto</button>`}</div>`);
 }
 async function cambiarTicket(key, cambios, msg) {
   const raw = S.boot.tickets.find(x => x.tab + '#' + x.id === key); if (!raw) return;
@@ -3384,6 +3392,65 @@ function jiraCardInicio() {
     ${L.length ? `<div class="list" style="margin-top:8px">${L.map(i => `<div class="row" data-jira="${esc(i.clave)}"><div class="av" style="background:#1868db;font-size:11px">${esc(i.clave.split('-')[0].slice(0, 3))}</div><div class="main"><div class="t">${esc(i.resumen)}</div><div class="s">${esc(i.clave)} · ${i.asignado ? esc(i.asignado) : '<span style="color:var(--warn)">Sin asignar</span>'}</div></div><div class="r">${chipJira(i)}<div style="margin-top:3px">${fmtRel(i.actualizado)}</div></div></div>`).join('')}</div>` : ''}`}</div>`;
 }
 
+/* ───────────── Vista: Asistente (responde con tu guía, tus instructivos y tus tickets resueltos) ───────────── */
+const AS_TIPO = { guia: ['Guía de IT', 'book'], instructivo: ['Instructivo', 'book'], documento: ['Documento', 'clip'], ticket: ['Ticket resuelto', 'ticket'] };
+const AS_EJ = ['¿Cómo configuro la VPN en una notebook nueva?', 'Outlook no abre o pide la contraseña todo el tiempo', 'La impresora quedó en cola y no imprime', '¿Qué hago cuando alguien queda bloqueado en el dominio?'];
+function asEstado(forzar) {
+  const A = S.as; if (A.estCarg && !forzar) return; A.estCarg = true;
+  api('estadoAsistente').then(r => { A.est = r; if (S.view === 'asistente') renderSuave(); }).catch(e => { A.est = { error: String(e.message || e) }; if (S.view === 'asistente') renderSuave(); });
+}
+function asTexto(t, x, ti) {
+  const ok = n => x.fuentes && x.fuentes[n - 1];
+  return esc(t).replace(/\[(\d+(?:\s*[,y]\s*\d+)*)\]/g, (m, ns) => ns.split(/\s*[,y]\s*/).map(Number).filter(ok).map(n => `<a class="ascita" data-act="asFuente" data-t="${ti}" data-n="${n}" title="${esc(x.fuentes[n - 1].titulo)}">${n}</a>`).join(''))
+    .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+}
+function asFuenteHtml(f, ti) {
+  const [n, i] = AS_TIPO[f.tipo] || ['Fuente', 'clip'];
+  const inner = `<span class="asn">${f.n}</span>${ic(i, 2)}<span class="ast">${esc(f.titulo)}</span><span class="asm">${n}${f.fecha ? ' · ' + fmtF(f.fecha) : ''}</span>`;
+  return f.tipo === 'ticket' ? `<button class="asf" data-act="asFuente" data-t="${ti}" data-n="${f.n}">${inner}</button>` : f.ref ? `<a class="asf" href="${esc(f.ref)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="asf">${inner}</span>`;
+}
+function vAsistente() {
+  const A = S.as;
+  if (!A.est) asEstado();
+  const e = A.est || {}, b = e.base;
+  const sub = b ? `Base con ${fmtN(b.N)} fragmentos de tu guía, instructivos y tickets resueltos · actualizada ${fmtRel(b.fecha)}` : 'Preguntale a tu guía de IT, tus instructivos y tus tickets resueltos';
+  const turnos = A.hist.map((x, ti) => `<div class="asturno"><div class="asyo">${esc(x.q)}</div>
+    ${x.cargando ? `<div class="asres"><div class="cap">${b ? 'Buscando en tu base y armando la respuesta…' : 'Armando la base por primera vez (lee la guía, los instructivos y los tickets resueltos). Puede tardar un par de minutos…'}</div><div class="skel" style="margin-top:8px"></div><div class="skel"></div></div>`
+      : x.error ? `<div class="asres"><div class="note" style="border-color:var(--crit)">${esc(x.error)}</div></div>`
+      : `<div class="asres">${x.encontrado ? '' : '<span class="chip pend" style="margin-bottom:8px">No está en tu base: respuesta general</span><br>'}${asTexto(x.respuesta, x, ti)}
+        ${x.fuentes && x.fuentes.length ? `<div class="cap" style="margin:14px 0 6px">${x.usadas && x.usadas.length ? 'Fuentes' : 'Lo más parecido que encontré'}</div><div class="asfs">${x.fuentes.filter(f => !x.usadas || !x.usadas.length || x.usadas.includes(f.n)).map(f => asFuenteHtml(f, ti)).join('')}</div>` : ''}</div>`}</div>`).join('');
+  return head('Asistente', sub, `<button class="btn" data-act="asActualizar"${A.actualizando ? ' disabled' : ''}>${ic('refresh')} ${A.actualizando ? 'Actualizando…' : 'Actualizar base'}</button>${A.hist.length ? '<button class="btn" data-act="asLimpiar">Nueva charla</button>' : ''}`) + `
+  ${A.est && !e.ia ? `<div class="note" style="margin-bottom:16px"><b>Falta la clave de IA.</b> Cargala en <a href="#" data-go="ajustes">Ajustes</a> y el asistente queda listo.</div>` : ''}
+  ${b && b.avisos && b.avisos.length ? `<div class="note" style="margin-bottom:16px">Al armar la base no pude leer: ${esc(b.avisos.join(' · '))}</div>` : ''}
+  <div class="card" style="padding:20px 22px">
+    ${turnos || `<div class="empty" style="padding:20px 0 10px"><b>¿Qué necesitás resolver?</b>Te respondo con lo que ya está en tu guía de IT, tus instructivos y los tickets que resolviste, y te marco de dónde sale cada cosa.</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:18px">${AS_EJ.map(q => `<button class="btn sm" data-act="asEj" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`}
+    <div class="composer" style="margin-top:${turnos ? 8 : 0}px"><textarea id="asq" placeholder="Escribí el problema o la pregunta…" ${A.enCurso ? 'disabled' : ''}>${esc(A.q || '')}</textarea>
+      <div class="bar"><span class="hint">A la IA solo van tu pregunta y los fragmentos más parecidos, con las contraseñas tapadas · Enter para preguntar</span><button class="btn pri" data-act="asPreguntar"${A.enCurso ? ' disabled' : ''}>${ic('spark', 2)} Preguntar</button></div></div>
+  </div>`;
+}
+const asAbajo = () => setTimeout(() => { const l = [...document.querySelectorAll('.asturno')].pop(); if (l) l.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, 60);
+async function asPreguntar(q) {
+  const A = S.as; q = String(q || '').trim(); if (!q || A.enCurso) return;
+  const antes = A.hist.filter(x => !x.error && !x.cargando).map(x => x.q).slice(-2);
+  const turno = { q, cargando: true }; A.hist.push(turno); A.q = ''; A.enCurso = true;
+  if (S.view !== 'asistente') go('asistente'); else render();
+  asAbajo();
+  try { Object.assign(turno, await api('preguntarAsistente', q, antes)); if (!A.est || !A.est.base) asEstado(true); }
+  catch (e) { turno.error = String(e.message || e); }
+  turno.cargando = false; A.enCurso = false;
+  if (S.view === 'asistente') { render(); asAbajo(); const t = $('#asq'); if (t) t.focus({ preventScroll: true }); }
+}
+async function asActualizar() {
+  const A = S.as; A.actualizando = true; render();
+  try { const r = await api('actualizarAsistente'); A.est = Object.assign({}, A.est, { base: r }); toast(`Base actualizada: ${fmtN(r.N)} fragmentos`); }
+  catch (e) { falla(e); }
+  A.actualizando = false; if (S.view === 'asistente') render();
+}
+document.addEventListener('keydown', e => {
+  if (e.target.id === 'asq' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); S.as.q = e.target.value; asPreguntar(e.target.value); }
+});
+
 /* ───────────── Vista: Personas ───────────── */
 function vPersonas() {
   const P = S.boot.personas || [];
@@ -3710,6 +3777,17 @@ document.addEventListener('click', async e => {
   if (a === 'guardarReg') return guardarReg(el.dataset.c, el.dataset.f, el);
   if (a === 'devuelto') return guardarReg('Prestamos', el.dataset.f, el, { 'Estado': 'Devuelto', 'Devuelto el': new Date().toISOString().slice(0, 10) });
   if (a === 'paso') return togglePaso(el.dataset.f, el.dataset.p);
+  if (a === 'asPreguntar') { const t = $('#asq'); return asPreguntar(t ? t.value : ''); }
+  if (a === 'asEj') return asPreguntar(el.dataset.q);
+  if (a === 'asActualizar') return asActualizar();
+  if (a === 'asLimpiar') { S.as.hist = []; S.as.q = ''; return render(); }
+  if (a === 'asTicket') { const t = S.T.find(x => x.key === el.dataset.k); if (!t) return; cerrarSheet(); return asPreguntar('¿Cómo resuelvo esto? ' + String(t.ticket || '').slice(0, 600)); }
+  if (a === 'asFuente') {
+    const x = S.as.hist[+el.dataset.t], f = x && x.fuentes && x.fuentes[+el.dataset.n - 1]; if (!f) return;
+    if (f.tipo === 'ticket') { if (S.T.some(t => t.key === f.ref)) return abrirTicket(f.ref); return toast('Ese ticket no está cargado en la app'); }
+    if (f.ref) return window.open(f.ref, '_blank', 'noopener');
+    return;
+  }
   if (a === 'altaPersona') { const r = S.col.Altas.find(x => String(x._fila) === el.dataset.f); el.disabled = true; return personaDesdeAlta(r).then(() => abrirReg('Altas', el.dataset.f)); }
   if (a === 'perSect') { S.perSect = S.perSect === el.dataset.s ? 'todos' : el.dataset.s; return render(); }
   if (a === 'perActivo') {
@@ -3765,6 +3843,7 @@ let tq;
 document.addEventListener('input', e => {
   if (e.target.id === 'rp_mail') { S.msg.rpMail = e.target.value; const c = e.target.closest('.composer'); if (c) c.classList.toggle('lleno', !!e.target.value); }
   if (e.target.id === 'rp_slack') S.msg.rpSlack = e.target.value;
+  if (e.target.id === 'asq') S.as.q = e.target.value;
   if (e.target.id === 'slackq') { S.msg.sq = e.target.value; if (S.msg.sRes && S.msg.sResQ !== e.target.value.trim()) S.msg.sRes = null; renderSuave(); }
   if (e.target.id === 'rp_cc') S.msg.rp.cc = e.target.value;
   if (e.target.id === 'rp_para') S.msg.rp.para = e.target.value;
