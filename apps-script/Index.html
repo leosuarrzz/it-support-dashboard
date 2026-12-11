@@ -1347,14 +1347,30 @@ async function refrescoCanal() {
     if (JSON.stringify(L) !== JSON.stringify(m[k])) { m[k] = L; if (S.view === 'mensajes') renderSuave(); }
   } catch (e) {}
 }
-const PULSO = { mail: null, corriendo: false, t: 0, tSlack: 0, tNotif: Date.now() };
+const PULSO = { mail: null, corriendo: false, t: 0, tSlack: 0, tNotif: Date.now(), datos: null, pend: {} };
+const VISTAS_DATOS = ['tickets', 'stats', 'altas', 'personas', 'inventario', 'prestamos', 'vencimientos', 'licencias', 'proveedores'];
+/* Trae de nuevo lo que cambió en las planillas (tickets, personas, altas, inventario…) y redibuja sin perder lo que estás escribiendo.
+   Si tenés una ficha abierta, espera a que la cierres. */
+async function refrescarDatos() {
+  const P = PULSO.pend; if (!P.t && !P.col && !P.inv) return;
+  if ($('#veil').classList.contains('on') || ocupado()) return;
+  let hubo = false;
+  try {
+    if (P.t) { const x = await api('getDatosFrescos'); P.t = false; if (JSON.stringify([x.tickets, x.personas, x.cierres]) !== JSON.stringify([S.boot.tickets, S.boot.personas, S.cierres])) { S.boot.tickets = x.tickets; S.boot.personas = x.personas; S.cierres = x.cierres; prep(); hubo = true; } }
+    if (P.col) { P.col = false; if (S.col && !S.col.error) { const x = await api('getColecciones'); if (JSON.stringify(x) !== JSON.stringify(S.col)) { S.col = x; hubo = true; } } }
+    if (P.inv) { P.inv = false; if (S.inv && !S.inv.error) { const x = await api('getInventario'); if (JSON.stringify(x) !== JSON.stringify(S.inv)) { S.inv = x; hubo = true; } } }
+  } catch (e) { return; }
+  if (hubo && !$('#veil').classList.contains('on')) { renderNav(); renderSuave(); }
+}
 async function pulso(forzar) {
   const avOn = avCfg().on, oculto = document.visibilityState !== 'visible';
   if (PULSO.corriendo || !S.boot || ocupado()) return;
   /* Con los avisos prendidos se sigue mirando aunque la pestaña no esté a la vista (una vez por minuto). */
   if (oculto && !(avOn && Date.now() - PULSO.t >= 55000)) return;
   const vivo = !oculto && ['mensajes', 'inicio'].includes(S.view);
-  if (!forzar && !vivo && Date.now() - PULSO.t < 30000) return;
+  /* En las vistas que muestran datos de las planillas también se mira seguido, para ver los cambios sin recargar. */
+  const conDatos = !oculto && VISTAS_DATOS.includes(S.view);
+  if (!forzar && !vivo && !conDatos && Date.now() - PULSO.t < 30000) return;
   PULSO.corriendo = true; PULSO.t = Date.now();
   try {
     const m = S.msg, enSlack = S.view === 'mensajes' && m.tab === 'slack';
@@ -1367,7 +1383,13 @@ async function pulso(forzar) {
     const cA = avCfg(), pideJira = avOn && cA.jira && S.boot.integraciones.jira && Date.now() - AV.jiraT > 50000;
     const jiraDesde = pideJira ? AV.jiraUlt : 0, t0 = Date.now();
     if (pideJira) AV.jiraT = t0;
-    const r = await api('getPulso', { slack: ids, avisos: avOn, mailAntes: PULSO.mail || '', jiraDesde });
+    const r = await api('getPulso', { slack: ids, avisos: avOn, mailAntes: PULSO.mail || '', jiraDesde, datos: !oculto });
+    if (r.datos) {
+      const D = PULSO.datos, n = r.datos, P = PULSO.pend;
+      if (D) { if (n.t !== D.t || n.d !== D.d) P.t = true; if (n.d !== D.d) P.col = true; if (n.i !== D.i || n.d !== D.d) P.inv = true; }
+      PULSO.datos = n;
+    }
+    await refrescarDatos();
     if (pideJira && r.jira) { AV.jiraUlt = t0 - 30000; r.jira.forEach(j => avisar({ k: 'j|' + j.clave + '|' + j.t, origen: 'jira', titulo: j.clave + ' · ' + (j.tipo === 'nuevo' ? 'Ticket nuevo' : (j.quien || 'Cambio')), cuerpo: (j.tipo === 'nuevo' ? (j.quien ? j.quien + ': ' : '') : j.que + ' · ') + j.resumen, fn: () => { go('tickets'); abrirJira(j.clave); } })); }
     if (avOn && r.mailNuevos) r.mailNuevos.filter(x => x.fecha > AV.desde).forEach(x => avisar({ k: 'm|' + x.id + '|' + x.fecha, origen: 'mail', titulo: 'Mail de ' + (x.de || 'alguien'), cuerpo: x.asunto, fn: () => abrirMail(x.id) }));
     let cambio = false;

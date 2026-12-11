@@ -816,7 +816,8 @@ window.__avisos = { configurado: true, url: '#', puedePublicar: true, visto: 0, 
     borrarAviso: id => { window.__avisos.avisos = window.__avisos.avisos.filter(a => a.id !== id); return espera(window.__avisos); },
     marcarVisto: () => espera(Date.now()),
     guardarPrefs: p => { window.__prefs = p; return espera(p); },
-    getPulso: o => { window.__hilos = hilos; window.__pulsoN = (window.__pulsoN || 0) + 1; window.__pulsoIds = o.slack; window.__pulsoO = o; const r = { mail: String(window.__hist || 1), slack: window.__slackPulso || null }; if (o.avisos && window.__mailNuevos && o.mailAntes && o.mailAntes !== r.mail) r.mailNuevos = window.__mailNuevos; if (o.jiraDesde && window.__jiraAv) r.jira = window.__jiraAv; return espera(r, 80); },
+    getPulso: o => { window.__hilos = hilos; window.__pulsoN = (window.__pulsoN || 0) + 1; window.__pulsoIds = o.slack; window.__pulsoO = o; const r = { mail: String(window.__hist || 1), slack: window.__slackPulso || null }; if (o.avisos && window.__mailNuevos && o.mailAntes && o.mailAntes !== r.mail) r.mailNuevos = window.__mailNuevos; if (o.jiraDesde && window.__jiraAv) r.jira = window.__jiraAv; if (o.datos) r.datos = window.__datos || { t: 1, d: 1, i: 0 }; return espera(r, 80); },
+    getDatosFrescos: () => espera(window.__frescos || { tickets: S.boot.tickets, personas: S.boot.personas, cierres: S.cierres }, 120),
     getSlackPresencia: c => espera({ activo: c.length % 2 === 0, estado: 'En reunión', emoji: ':calendar:', noMolestar: false, zona: 'America/Montevideo' }, 300),
     estadoAsistente: () => espera({ ia: true, base: { fecha: new Date(Date.now() - 2 * 3600e3).toISOString(), N: 812, porTipo: { guia: 24, instructivo: 18, documento: 40, ticket: 730 }, avisos: [] } }, 200),
     actualizarAsistente: () => espera({ fecha: new Date().toISOString(), N: 815, porTipo: { guia: 24, instructivo: 18, documento: 40, ticket: 733 }, avisos: [] }, 900),
@@ -1573,14 +1574,30 @@ async function refrescoCanal() {
     if (JSON.stringify(L) !== JSON.stringify(m[k])) { m[k] = L; if (S.view === 'mensajes') renderSuave(); }
   } catch (e) {}
 }
-const PULSO = { mail: null, corriendo: false, t: 0, tSlack: 0, tNotif: Date.now() };
+const PULSO = { mail: null, corriendo: false, t: 0, tSlack: 0, tNotif: Date.now(), datos: null, pend: {} };
+const VISTAS_DATOS = ['tickets', 'stats', 'altas', 'personas', 'inventario', 'prestamos', 'vencimientos', 'licencias', 'proveedores'];
+/* Trae de nuevo lo que cambió en las planillas (tickets, personas, altas, inventario…) y redibuja sin perder lo que estás escribiendo.
+   Si tenés una ficha abierta, espera a que la cierres. */
+async function refrescarDatos() {
+  const P = PULSO.pend; if (!P.t && !P.col && !P.inv) return;
+  if ($('#veil').classList.contains('on') || ocupado()) return;
+  let hubo = false;
+  try {
+    if (P.t) { const x = await api('getDatosFrescos'); P.t = false; if (JSON.stringify([x.tickets, x.personas, x.cierres]) !== JSON.stringify([S.boot.tickets, S.boot.personas, S.cierres])) { S.boot.tickets = x.tickets; S.boot.personas = x.personas; S.cierres = x.cierres; prep(); hubo = true; } }
+    if (P.col) { P.col = false; if (S.col && !S.col.error) { const x = await api('getColecciones'); if (JSON.stringify(x) !== JSON.stringify(S.col)) { S.col = x; hubo = true; } } }
+    if (P.inv) { P.inv = false; if (S.inv && !S.inv.error) { const x = await api('getInventario'); if (JSON.stringify(x) !== JSON.stringify(S.inv)) { S.inv = x; hubo = true; } } }
+  } catch (e) { return; }
+  if (hubo && !$('#veil').classList.contains('on')) { renderNav(); renderSuave(); }
+}
 async function pulso(forzar) {
   const avOn = avCfg().on, oculto = document.visibilityState !== 'visible';
   if (PULSO.corriendo || !S.boot || ocupado()) return;
   /* Con los avisos prendidos se sigue mirando aunque la pestaña no esté a la vista (una vez por minuto). */
   if (oculto && !(avOn && Date.now() - PULSO.t >= 55000)) return;
   const vivo = !oculto && ['mensajes', 'inicio'].includes(S.view);
-  if (!forzar && !vivo && Date.now() - PULSO.t < 30000) return;
+  /* En las vistas que muestran datos de las planillas también se mira seguido, para ver los cambios sin recargar. */
+  const conDatos = !oculto && VISTAS_DATOS.includes(S.view);
+  if (!forzar && !vivo && !conDatos && Date.now() - PULSO.t < 30000) return;
   PULSO.corriendo = true; PULSO.t = Date.now();
   try {
     const m = S.msg, enSlack = S.view === 'mensajes' && m.tab === 'slack';
@@ -1593,7 +1610,13 @@ async function pulso(forzar) {
     const cA = avCfg(), pideJira = avOn && cA.jira && S.boot.integraciones.jira && Date.now() - AV.jiraT > 50000;
     const jiraDesde = pideJira ? AV.jiraUlt : 0, t0 = Date.now();
     if (pideJira) AV.jiraT = t0;
-    const r = await api('getPulso', { slack: ids, avisos: avOn, mailAntes: PULSO.mail || '', jiraDesde });
+    const r = await api('getPulso', { slack: ids, avisos: avOn, mailAntes: PULSO.mail || '', jiraDesde, datos: !oculto });
+    if (r.datos) {
+      const D = PULSO.datos, n = r.datos, P = PULSO.pend;
+      if (D) { if (n.t !== D.t || n.d !== D.d) P.t = true; if (n.d !== D.d) P.col = true; if (n.i !== D.i || n.d !== D.d) P.inv = true; }
+      PULSO.datos = n;
+    }
+    await refrescarDatos();
     if (pideJira && r.jira) { AV.jiraUlt = t0 - 30000; r.jira.forEach(j => avisar({ k: 'j|' + j.clave + '|' + j.t, origen: 'jira', titulo: j.clave + ' · ' + (j.tipo === 'nuevo' ? 'Ticket nuevo' : (j.quien || 'Cambio')), cuerpo: (j.tipo === 'nuevo' ? (j.quien ? j.quien + ': ' : '') : j.que + ' · ') + j.resumen, fn: () => { go('tickets'); abrirJira(j.clave); } })); }
     if (avOn && r.mailNuevos) r.mailNuevos.filter(x => x.fecha > AV.desde).forEach(x => avisar({ k: 'm|' + x.id + '|' + x.fecha, origen: 'mail', titulo: 'Mail de ' + (x.de || 'alguien'), cuerpo: x.asunto, fn: () => abrirMail(x.id) }));
     let cambio = false;

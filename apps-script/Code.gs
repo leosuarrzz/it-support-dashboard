@@ -1071,7 +1071,20 @@ function getPulso(o) {
     }
     if (+o.jiraDesde && props_().getProperty('JIRA_TOKEN')) { try { r.jira = jiraAvisos_(+o.jiraDesde); } catch (e) { console.warn('Pulso avisos Jira: ' + e); } }
   }
+  // Cuándo cambió por última vez cada planilla (tickets, datos, inventario): si cambió, la app vuelve a leer esa parte.
+  if (o.datos) {
+    var cuando = function (id) { if (!id) return 0; try { return DriveApp.getFileById(id).getLastUpdated().getTime(); } catch (e) { return 0; } };
+    var pp = props_();
+    r.datos = { t: cuando(CONFIG.TICKETS_ID), d: cuando(pp.getProperty('DATA_SHEET_ID')), i: cuando(pp.getProperty('INVENTORY_SHEET_ID')) };
+  }
   return r;
+}
+
+/** Tickets, personas y cierres recién leídos (para refrescar la app sin recargar la página). */
+function getDatosFrescos() {
+  guard_();
+  var cierres = []; try { cierres = getCierres(); } catch (e) {}
+  return { tickets: leerTickets_(), personas: leerPersonas_(), cierres: cierres };
 }
 
 /**
