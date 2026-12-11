@@ -913,7 +913,7 @@ function iaError_(code, msg) {
 
 function getMails(filtro, pagina, busqueda) {
   guard_();
-  var qs = { inbox: 'in:inbox', noleidos: 'in:inbox is:unread', todos: '-in:spam -in:trash -in:chats', destacados: 'is:starred', enviados: 'in:sent', borradores: 'in:drafts' };
+  var qs = { inbox: 'in:inbox', noleidos: 'in:inbox is:unread after:' + Math.floor(noLeidosDesde_().getTime() / 1000), todos: '-in:spam -in:trash -in:chats', destacados: 'is:starred', enviados: 'in:sent', borradores: 'in:drafts' };
   var q = filtro === 'soporte' ? estadoIntegraciones_().gmailQuerySoporte : (qs[filtro] || 'in:inbox');
   busqueda = String(busqueda || '').trim().slice(0, 300);
   if (busqueda) q = busqueda + ' -in:spam -in:trash';
@@ -974,7 +974,26 @@ function mailsRapido_(q, verPara, pageToken) {
       url: 'https://mail.google.com/mail/?authuser=' + encodeURIComponent(cuenta) + '#all/' + t.id,
     };
   });
-  return { noLeidos: GmailApp.getInboxUnreadCount(), hilos: hilos, mas: lista.nextPageToken || '' };
+  return { noLeidos: contarNoLeidos_(), noLeidosDesde: noLeidosDesde_().toISOString(), hilos: hilos, mas: lista.nextPageToken || '' };
+}
+
+/*
+ * Mails sin leer "del mes": los no leídos de meses anteriores se descartan del contador (los que ya viste
+ * en otro lado o dejaste pasar). No se tocan en Gmail: siguen ahí, solo no suman.
+ */
+function noLeidosDesde_() { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); }
+function contarNoLeidos_() {
+  var q = 'in:inbox is:unread after:' + Math.floor(noLeidosDesde_().getTime() / 1000);
+  try {
+    var n = 0, tok = '';
+    for (var i = 0; i < 6; i++) {
+      var op = { q: q, maxResults: 500 }; if (tok) op.pageToken = tok;
+      var r = Gmail.Users.Threads.list('me', op);
+      n += (r.threads || []).length; tok = r.nextPageToken;
+      if (!tok) break;
+    }
+    return n;
+  } catch (e) { console.warn('Contar no leídos: ' + e); return GmailApp.search(q, 0, 500).length; }
 }
 
 /* Nombres de tus etiquetas (las de sistema no se muestran). Se guardan 1 hora. */
@@ -997,7 +1016,7 @@ function mailsLento_(q, desde) {
   var hilos = GmailApp.search(q, desde || 0, 25);
   var cuenta = Session.getEffectiveUser().getEmail();
   return {
-    noLeidos: GmailApp.getInboxUnreadCount(),
+    noLeidos: contarNoLeidos_(), noLeidosDesde: noLeidosDesde_().toISOString(),
     hilos: hilos.map(function (h) {
       var msgs = h.getMessages(); var ult = msgs[msgs.length - 1];
       return {
