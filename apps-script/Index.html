@@ -961,7 +961,7 @@ function recientes() {
   return it.sort((a, b) => b.f.localeCompare(a.f)).slice(0, 6).map(x => x.html).join('') || '<div class="empty">Nada nuevo por ahora.</div>';
 }
 /* ───────────── Personalización ───────────── */
-const PREFS_DEF = { acento: 'azul', fondo: 'aurora', tema: 'auto', letra: 'normal', ocultas: [], orden: [], inicioOcultas: [] };
+const PREFS_DEF = { acento: 'azul', fondo: 'aurora', tema: 'auto', letra: 'normal', ocultas: [], orden: [], inicioOcultas: [], stockTk: [] };
 let PREFS = Object.assign({}, PREFS_DEF);
 const ACENTOS = { azul: ['#0a84ff', '#2b8cff', '#0068e0', '10,132,255'], violeta: ['#8e5cf6', '#a07bff', '#6b3fe0', '142,92,246'], rosa: ['#ff2d78', '#ff5c98', '#e0105c', '255,45,120'], rojo: ['#ff3b30', '#ff6159', '#d92a20', '255,59,48'], naranja: ['#ff8a00', '#ffa133', '#e06d00', '255,138,0'], verde: ['#22b45a', '#3ccf72', '#17924a', '34,180,90'], turquesa: ['#0fb5c2', '#2fd0dc', '#0796a3', '15,181,194'], grafito: ['#636a78', '#7d8594', '#4b515d', '99,106,120'] };
 const TARJETAS_INICIO = [['avisos', 'Avisos importantes'], ['numeros', 'Números de arriba'], ['notif', 'Notificaciones'], ['agenda', 'Agenda de la semana'], ['pendientes', 'Pendientes más antiguos'], ['mes', 'Tickets por mes'], ['jira', 'Jira'], ['categoria', 'Por categoría'], ['atencion', 'Para tener en cuenta']];
@@ -1594,7 +1594,7 @@ function abrirTicket(key) {
     <div class="f"><label>Solución</label><textarea id="tsol" placeholder="Qué se hizo para resolverlo (no escribas contraseñas)">${esc(t.solucion)}</textarea></div>
     <div class="note">${ic('lock', 2).replace('<svg', '<svg width="13" height="13" style="vertical-align:-2px"')} Si una contraseña aparece en el texto, la app la muestra tapada.</div>
   </div>
-  <div class="sf"><div style="margin-right:auto;display:flex;gap:8px;flex-wrap:wrap">${LIC_RX.test(t.ticket || '') ? `<button class="btn" data-act="licTicket" data-k="${esc(key)}">${ic('key', 2)} Registrar licencia</button>` : ''}<button class="btn" data-act="instr" data-k="${esc(key)}">${ic('book', 2)} Guardar como instructivo</button>${S.boot.integraciones.ia && !t.ok ? `<button class="btn" data-act="asTicket" data-k="${esc(key)}">${ic('spark', 2)} Preguntar al asistente</button>` : ''}</div><button class="btn" data-act="guardarSol" data-k="${esc(key)}">Guardar solución</button>${t.ok ? `<button class="btn" data-act="reabrir" data-k="${esc(key)}">Reabrir</button>` : `<button class="btn pri" data-act="resolver" data-k="${esc(key)}">${ic('check', 2.4)} Marcar resuelto</button>`}</div>`);
+  <div class="sf"><div style="margin-right:auto;display:flex;gap:8px;flex-wrap:wrap">${LIC_RX.test(t.ticket || '') ? `<button class="btn" data-act="licTicket" data-k="${esc(key)}">${ic('key', 2)} Registrar licencia</button>` : ''}<button class="btn" data-act="instr" data-k="${esc(key)}">${ic('book', 2)} Guardar como instructivo</button>${S.boot.integraciones.ia && !t.ok ? `<button class="btn" data-act="asTicket" data-k="${esc(key)}">${ic('spark', 2)} Preguntar al asistente</button>` : ''}${compraDe(t.ticket) && !(PREFS.stockTk || []).includes(key) ? `<button class="btn" data-act="stockTicket" data-k="${esc(key)}">${ic('box', 2)} Registrar en stock</button>` : ''}</div><button class="btn" data-act="guardarSol" data-k="${esc(key)}">Guardar solución</button>${t.ok ? `<button class="btn" data-act="reabrir" data-k="${esc(key)}">Reabrir</button>` : `<button class="btn pri" data-act="resolver" data-k="${esc(key)}">${ic('check', 2.4)} Marcar resuelto</button>`}</div>`);
 }
 async function cambiarTicket(key, cambios, msg) {
   const raw = S.boot.tickets.find(x => x.tab + '#' + x.id === key); if (!raw) return;
@@ -2384,6 +2384,55 @@ async function cargarInv() { try { S.inv = await api('getInventario'); renderNav
 async function cargarStock() { try { S.stock = await api('getStock'); } catch (e) { S.stock = { error: String(e.message || e), items: [], movimientos: [], materiales: [], personas: [] }; } render(); }
 const chipStock = n => n <= 0 ? `<span class="chip crit">${n < 0 ? n : 'Sin stock'}</span>` : n === 1 ? '<span class="chip pend">Queda 1</span>' : `<span class="chip ok">${n}</span>`;
 const chipTipo = t => /entrada|ingreso|devol|compra/i.test(t) ? `<span class="chip ok">${esc(t)}</span>` : `<span class="chip acc">${esc(t || '—')}</span>`;
+/* ───────────── Tickets que piden hardware (como "Tickets sobre licencias"): se registran como entrada en el stock ───────────── */
+const HW = [
+  ['Laptop', 'laptops?|notebooks?|portatil(?:es)?|portátil(?:es)?'], ['PC', 'pcs?|computadoras?|equipos? de escritorio|desktops?'], ['Monitor', 'monitor(?:es)?|pantallas?'],
+  ['Mouse', 'mouses?|ratones|raton|ratón'], ['Teclado', 'teclados?'], ['Disco', 'discos?(?: duros?)?|ssds?'], ['Memoria RAM', 'memorias?(?: ram)?|rams?'],
+  ['Cable', 'cables?'], ['Auriculares', 'auriculares?|headsets?|vinchas?'], ['Cámara web', 'webcams?|c[aá]maras? web'], ['Cargador', 'cargador(?:es)?'],
+  ['Docking', 'dockings?|docks?'], ['Tóner', 't[oó]ner(?:es|s)?'], ['Celular', 'celular(?:es)?'], ['Tablet', 'tablets?'], ['Adaptador', 'adaptador(?:es)?'],
+  ['Pendrive', 'pendrives?'], ['UPS', 'ups'], ['Switch', 'switch(?:es)?'], ['Impresora', 'impresoras?'], ['Parlantes', 'parlantes?'],
+];
+const NUM_TXT = { un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, doce: 12, quince: 15, veinte: 20 };
+const COMPRA_RX = /\b(ped[ií]\w*|pid\w*|compr\w*|solicit\w*|adquiri\w*|cotiz\w*|encarg\w*|reponer|reposici[oó]n|faltan?|necesit\w+ (?:\w+ ){0,2}(?:nuev|otr)\w*)/i;
+function compraDe(texto) {
+  const s = String(texto || ''); if (!COMPRA_RX.test(s)) return null;
+  for (const [lab, pat] of HW) {
+    const rx = new RegExp('(?:\\b(\\d{1,3}|' + Object.keys(NUM_TXT).join('|') + ')\\s+(?:[a-záéíóúñ]+\\s+)?)?\\b(?:' + pat + ')\\b([^.,;:\\n()]*)', 'i');
+    const m = s.match(rx); if (!m) continue;
+    const q = m[1] ? (/^\d+$/.test(m[1]) ? +m[1] : NUM_TXT[m[1].toLowerCase()] || 1) : 1;
+    let mod = String(m[2] || '').replace(/^\s*(?:de\s+)?(?:modelo|marca|tipo)\s*:?\s*/i, '').split(/\s+(?:para|por|a|al|en|que|y|con|urgente|cuando|porque|ya|del|de la|de los|nuev[oa]s?)\b/i)[0].trim();
+    if (!/[a-z0-9]/i.test(mod) || mod.split(/\s+/).length > 6) mod = '';
+    return { tipo: lab, cantidad: Math.min(Math.max(q, 1), 500), modelo: mod, nombre: (lab + (mod ? ' ' + mod : '')).replace(/\s+/g, ' ').slice(0, 120) };
+  }
+  return null;
+}
+/* El material del stock que más se parece a lo pedido (o nada, si es un modelo nuevo). */
+function materialParecido(c) {
+  const K = S.stock; if (!K || !c) return '';
+  const mats = K.materiales.length ? K.materiales : K.items.map(i => i.item);
+  const toks = x => normU(x).split(/[^a-z0-9]+/).filter(w => w.length > 1 && !['de', 'del', 'la', 'el', 'con', 'para', 'los', 'las'].includes(w)).map(w => w.length > 3 ? w.replace(/(es|s)$/, '').replace(/e$/, '') : w);
+  const pedido = toks(c.modelo || c.tipo);
+  if (!pedido.length) return '';
+  let mejor = '', pm = 0;
+  mats.forEach(m => { const t = toks(m), comunes = pedido.filter(w => t.includes(w)).length, p = comunes / pedido.length; if (p > pm) { pm = p; mejor = m; } });
+  return pm >= (c.modelo ? 0.75 : 1) ? mejor : '';
+}
+function ticketsCompra() {
+  if (!S.T) return [];
+  const ya = new Set(PREFS.stockTk || []);
+  return S.T.filter(t => t.dias != null && t.dias <= 60 && !ya.has(t.key)).map(t => Object.assign({ t }, { c: compraDe(t.ticket) })).filter(x => x.c)
+    .sort((a, b) => (a.t.dias || 0) - (b.t.dias || 0));
+}
+function marcarStockTk(key) {
+  PREFS.stockTk = (PREFS.stockTk || []).filter(k => k !== key).concat([key]).slice(-300);
+  try { localStorage.setItem('prefs', JSON.stringify(PREFS)); } catch (x) {}
+  api('guardarPrefs', PREFS).catch(() => {});
+}
+function stockDesdeTicket(key) {
+  const t = S.T.find(x => x.key === key), c = t && compraDe(t.ticket); if (!c) return;
+  const ex = materialParecido(c);
+  movStock('Entrada', ex || '__nuevo', { nombre: c.nombre, cantidad: c.cantidad, tk: key, txt: t.ticket });
+}
 function vStock(tabs) {
   if (!S.stock) { after(cargarStock); return head('Inventario', 'Cargando stock…', tabs) + '<div class="card"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>'; }
   const K = S.stock, q = normU(S.stockQ);
@@ -2391,8 +2440,9 @@ function vStock(tabs) {
   const agot = K.items.filter(i => i.stock <= 0).length, bajo = K.items.filter(i => i.stock === 1).length;
   const mes = hoyISO().slice(0, 7), movMes = K.movimientos.filter(m => (m.fecha || '').slice(0, 7) === mes);
   const M = K.movimientos.filter(m => !q || normU(m.material + ' ' + m.persona).includes(q)).slice(0, 25);
-  return head('Inventario', 'Stock de materiales de tu planilla Movimientos', `${tabs}${K.url ? `<a class="btn" href="${esc(K.url)}">${ic('ext')} Planilla</a>` : ''}<button class="btn" data-act="movStock" data-t="Entrada">${ic('plus', 2.2)} Entrada</button><button class="btn pri" data-act="movStock" data-t="Salida">${ic('swap', 2)} Entrega</button>`) + `
+  return head('Inventario', 'Stock de materiales de tu planilla Movimientos', `${tabs}${K.url ? `<a class="btn" href="${esc(K.url)}">${ic('ext')} Planilla</a>` : ''}<button class="btn" data-act="movStock" data-t="Entrada" data-m="__nuevo">${ic('plus', 2.2)} Material nuevo</button><button class="btn" data-act="movStock" data-t="Entrada">${ic('down', 2.2)} Entrada</button><button class="btn pri" data-act="movStock" data-t="Salida">${ic('swap', 2)} Entrega</button>`) + `
   ${K.error ? `<div class="note" style="margin-bottom:16px"><b>No pude leer la planilla de stock.</b> ${esc(K.error)}</div>` : ''}
+  ${(TC => TC.length ? `<div class="card" style="padding:8px 14px;margin-bottom:16px"><h3 style="margin:8px 4px 2px">Tickets que piden hardware</h3><div class="cap" style="margin:0 4px 6px">Pedidos de compra de los últimos 60 días. Cuando llega, registrá la entrada: si el modelo ya está en el stock se suma ahí, y si no, se agrega como material nuevo.</div><div class="list">${TC.map(({ t, c }) => { const ex = materialParecido(c); return `<div class="row" data-tk="${esc(t.key)}">${av(t.nombre)}<div class="main"><div class="t">${esc(t.ticket)}</div><div class="s">${esc(t.nombre || 'Sin usuario')} · ${fmtF(t.fecha)} · <b>${c.cantidad} × ${esc(ex || c.nombre)}</b> ${ex ? '<span class="chip ok">Ya está en el stock</span>' : '<span class="chip acc">Modelo nuevo</span>'}</div></div><div class="r" style="display:flex;gap:8px"><button class="btn" data-act="stockIgnorar" data-k="${esc(t.key)}">No es</button><button class="btn pri" data-act="stockTicket" data-k="${esc(t.key)}">${ic('plus', 2.2)} Registrar entrada</button></div></div>`; }).join('')}</div></div>` : '')(ticketsCompra())}
   <div class="grid g4" style="margin-bottom:16px">
     <div class="card tile"><div class="lab">Materiales</div><div class="num">${fmtN(K.items.length)}</div><div class="foot">${fmtN(K.items.reduce((a, i) => a + Math.max(i.stock, 0), 0))} unidades en stock</div></div>
     <div class="card tile"><div class="lab">Sin stock</div><div class="num ${agot ? 'down' : ''}">${agot}</div><div class="foot">hay que reponer</div></div>
@@ -2408,29 +2458,44 @@ function vStock(tabs) {
       : '<div class="empty"><b>Sin movimientos</b>Registrá una entrada o una entrega.</div>'}</div>
   </div>`;
 }
-function movStock(tipo, material) {
+function movStock(tipo, material, pre) {
   const K = S.stock || { materiales: [], personas: [], items: [] };
+  S.movPre = pre || null;
   const pers = [...new Set(K.personas.concat((S.boot.personas || []).map(p => p.usuario)).filter(Boolean))].sort();
   const mats = K.materiales.length ? K.materiales : K.items.map(i => i.item);
-  sheet(`<div class="sh"><h2>Registrar movimiento de stock</h2><button class="btn ghost x" data-act="cerrar">${ic('close')}</button></div>
+  sheet(`<div class="sh"><h2>${pre ? 'Registrar entrada del pedido' : 'Registrar movimiento de stock'}</h2><button class="btn ghost x" data-act="cerrar">${ic('close')}</button></div>
   <div class="sb"><div class="f2">
     <div class="f"><label>Tipo</label><select id="mv_t"><option value="Salida" ${tipo !== 'Entrada' ? 'selected' : ''}>Salida (entrega a una persona)</option><option value="Entrada" ${tipo === 'Entrada' ? 'selected' : ''}>Entrada (compra o devolución)</option></select></div>
     <div class="f"><label>Fecha</label><input type="date" id="mv_f" value="${hoyISO()}"></div>
-    <div class="f"><label>Material</label><select id="mv_m"><option value="">Elegí…</option>${mats.map(x => `<option ${x === material ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
-    <div class="f"><label>Cantidad</label><input type="number" id="mv_c" min="1" step="1" value="1"></div>
+    <div class="f"><label>Material</label><select id="mv_m"><option value="">Elegí…</option>${mats.map(x => `<option ${x === material ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="__nuevo" ${material === '__nuevo' ? 'selected' : ''}>＋ Material nuevo…</option></select></div>
+    <div class="f"><label>Cantidad</label><input type="number" id="mv_c" min="1" step="1" value="${pre && pre.cantidad ? pre.cantidad : 1}"></div>
+    <div class="f" id="mv_nwrap" style="grid-column:1/-1;${material === '__nuevo' ? '' : 'display:none'}"><label>Nombre del material nuevo</label><input id="mv_mn" placeholder="Por ejemplo: Mouse inalámbrico, Cable HDMI 2 m, Disco SSD 500 GB" autocomplete="off" value="${esc(pre && pre.nombre ? pre.nombre : '')}"></div>
+    ${pre && pre.txt ? `<div class="note" style="grid-column:1/-1;margin:0"><b>Ticket:</b> ${esc(String(pre.txt).slice(0, 220))}<br>${material === '__nuevo' ? 'Este modelo no está en el stock: se agrega como material nuevo. Si ya lo tenés con otro nombre, elegilo en Material.' : 'Encontré este modelo en el stock: se suma ahí. Si es otro, elegí Material nuevo.'}</div>` : ''}
     <div class="f" style="grid-column:1/-1"><label>Persona</label><input id="mv_p" list="dl_mv_p" placeholder="A quién se le entregó (o quién devolvió)"><datalist id="dl_mv_p">${pers.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
-  </div><div class="note">Se agrega una fila en la pestaña Movimientos de tu planilla y el stock se recalcula. Si es un material nuevo, agregalo primero en la pestaña Configuracion.</div></div>
+  </div><div class="note">Se agrega una fila en la pestaña Movimientos de tu planilla y el stock se recalcula. Si es un material que todavía no está en la lista, elegí "Material nuevo" y se agrega solo a la pestaña Configuracion.</div></div>
   <div class="sf"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarMov">Guardar</button></div>`);
+  if (material === '__nuevo') setTimeout(() => { const i = $('#mv_mn'); if (i) i.focus(); }, 80);
 }
+document.addEventListener('change', e => {
+  if (e.target.id !== 'mv_m') return;
+  const nuevo = e.target.value === '__nuevo', w = $('#mv_nwrap'); if (w) w.style.display = nuevo ? '' : 'none';
+  if (nuevo) { const t = $('#mv_t'); if (t) t.value = 'Entrada'; const i = $('#mv_mn'); if (i) i.focus(); }
+});
 async function guardarMov(btn) {
   const m = { tipo: $('#mv_t').value, fecha: $('#mv_f').value, material: $('#mv_m').value, cantidad: +$('#mv_c').value, persona: $('#mv_p').value.trim() };
+  if (m.material === '__nuevo') {
+    const nom = ($('#mv_mn').value || '').trim().replace(/\s+/g, ' ');
+    if (!nom) { $('#mv_mn').focus(); return toast('Escribí el nombre del material nuevo'); }
+    const K = S.stock || { materiales: [], items: [] }, ya = (K.materiales.length ? K.materiales : K.items.map(i => i.item)).find(x => normU(x) === normU(nom));
+    if (ya) m.material = ya; else { m.material = nom.slice(0, 120); m.nuevo = true; }
+  }
   if (!m.material) return toast('Elegí el material');
   if (!(m.cantidad > 0)) return toast('La cantidad tiene que ser mayor a 0');
   if (m.tipo === 'Salida' && !m.persona) return toast('Poné a quién se le entregó');
   const it = S.stock.items.find(i => i.item === m.material);
   if (m.tipo === 'Salida' && it && it.stock < m.cantidad && !btn.dataset.ok) { btn.dataset.ok = '1'; btn.textContent = 'Guardar igual'; return toast(`Solo hay ${it.stock} en stock`); }
   btn.disabled = true;
-  try { S.stock = await api('registrarMovimiento', m); cerrarSheet(); render(); toast('Movimiento registrado'); } catch (e) { btn.disabled = false; falla(e); }
+  try { S.stock = await api('registrarMovimiento', m); if (S.movPre && S.movPre.tk && m.tipo === 'Entrada') marcarStockTk(S.movPre.tk); S.movPre = null; cerrarSheet(); render(); toast(m.nuevo ? `${m.material} agregado al stock` : 'Movimiento registrado'); } catch (e) { btn.disabled = false; falla(e); }
 }
 
 function vInventario() {
@@ -3641,6 +3706,8 @@ document.addEventListener('click', async e => {
   if (a === 'licIgnorar') { const l = licIgnorados(); l.push(el.dataset.k); try { localStorage.setItem('licIgn', JSON.stringify(l.slice(-300))); } catch (er) {} toast('Listo, no lo muestro más'); return render(); }
   if (a === 'licProd') { S.licProd = S.licProd === el.dataset.p ? 'todos' : el.dataset.p; return render(); }
   if (a === 'movStock') return movStock(el.dataset.t, el.dataset.m);
+  if (a === 'stockTicket') { e.stopPropagation(); if (!S.stock) { try { S.stock = await api('getStock'); } catch (er) { return falla(er); } } cerrarSheet(); return stockDesdeTicket(el.dataset.k); }
+  if (a === 'stockIgnorar') { e.stopPropagation(); marcarStockTk(el.dataset.k); toast('Listo, no lo muestro más'); return render(); }
   if (a === 'guardarMov') return guardarMov(el);
   if (a === 'altaForm') return altaForm(el.dataset.k, el);
   if (a === 'quitarSlack') return guardarAj({ quitarSlack: true });

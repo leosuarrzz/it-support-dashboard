@@ -416,7 +416,8 @@ function registrarMovimiento(m) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(m.fecha || '')) { var p = m.fecha.split('-'); fecha = new Date(+p[0], +p[1] - 1, +p[2]); }
   var lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
-    var mov = hojaMov_(stockSS_()), c = colsMov_(mov);
+    var ssS = stockSS_(), mov = hojaMov_(ssS), c = colsMov_(mov);
+    if (m.nuevo) agregarMaterial_(ssS, material);
     var n = mov.getLastRow(), ultima = 1;
     if (n > 1) mov.getRange(2, c.material + 1, n - 1, 1).getValues().forEach(function (r, i) { if (String(r[0]).trim()) ultima = i + 2; });
     var fila = ultima + 1;
@@ -428,6 +429,18 @@ function registrarMovimiento(m) {
     historial_('Stock', 'movimiento', material, tipo + ' ' + cant + (persona ? ' · ' + persona : ''));
   } finally { lock.releaseLock(); }
   return getStock();
+}
+
+/* Material nuevo: se suma a la lista de la pestaña Configuracion (columna A), si no estaba ya. */
+function agregarMaterial_(ss, material) {
+  var conf = hojaLike_(ss, /config/); if (!conf) return;
+  var n = Math.max(conf.getLastRow(), 1), vals = conf.getRange(1, 1, n, 1).getValues(), ultima = 0;
+  for (var i = 0; i < vals.length; i++) {
+    var v = String(vals[i][0]).trim();
+    if (v) { ultima = i + 1; if (norm_(v) === norm_(material)) return; }
+  }
+  conf.getRange(ultima + 1, 1).setValue(material);
+  historial_('Stock', 'material nuevo', material, 'Agregado a Configuracion');
 }
 
 /** Crea o actualiza un equipo. Nunca escribe columnas sensibles. */
@@ -2435,6 +2448,8 @@ function guardarPrefs(p) {
     tema: uno(p.tema, ['auto', 'claro', 'oscuro'], 'auto'),
     letra: uno(p.letra, ['normal', 'grande'], 'normal'),
     ocultas: lista(p.ocultas), orden: lista(p.orden), inicioOcultas: lista(p.inicioOcultas),
+    // Tickets de compra de hardware ya registrados en el stock (o marcados "No es").
+    stockTk: (Array.isArray(p.stockTk) ? p.stockTk : []).map(String).filter(function (x) { return /^[\w#.-]{1,40}$/.test(x); }).slice(-300),
   };
   PropertiesService.getUserProperties().setProperty('PREFS', JSON.stringify(limpio));
   return limpio;
