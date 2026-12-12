@@ -829,7 +829,7 @@ window.__avisos = { configurado: true, url: '#', puedePublicar: true, visto: 0, 
     getSlackPresencia: c => espera({ activo: c.length % 2 === 0, estado: 'En reunión', emoji: ':calendar:', noMolestar: false, zona: 'America/Montevideo' }, 300),
     estadoAsistente: () => espera({ ia: true, base: { fecha: new Date(Date.now() - 2 * 3600e3).toISOString(), N: 812, porTipo: { guia: 24, instructivo: 18, documento: 40, ticket: 730 }, avisos: [] } }, 200),
     actualizarAsistente: () => espera({ fecha: new Date().toISOString(), N: 815, porTipo: { guia: 24, instructivo: 18, documento: 40, ticket: 733 }, avisos: [] }, 900),
-    pedidoSegunMails: o => { window.__pmLast = o; return espera(/laptop/i.test(o.texto) ? { mails: 3, cambio: true, nombre: 'Laptop Lenovo ThinkPad E14 Gen 6', cantidad: 3, plan: '', motivo: 'El proveedor no tenía las Dell 16 Pro y aceptaste las Lenovo ThinkPad E14 Gen 6.', fuente: { hilo: 'abc123', fecha: new Date().toISOString(), de: 'Ventas Proveedor', asunto: 'RE: Cotización 3 laptops' } } : /acrobat/i.test(o.texto) ? { mails: 2, cambio: true, nombre: 'Adobe Acrobat Standard', cantidad: 1, plan: 'Anual', motivo: 'Al final se compró Standard en vez de Pro.', fuente: { hilo: 'def', fecha: new Date().toISOString(), de: 'Adobe', asunto: 'Tu pedido' } } : { mails: 1, cambio: false }, 700); },
+    pedidoSegunMails: o => { window.__pmLast = o; (window.__pmAll = window.__pmAll || []).push(o.pedido); return espera(/laptop/i.test(o.pedido) ? { mails: 3, cambio: true, nombre: 'Laptop Lenovo ThinkPad E14 Gen 6', cantidad: 3, plan: '', motivo: 'El proveedor no tenía las Dell 16 Pro y aceptaste las Lenovo ThinkPad E14 Gen 6.', fuente: { hilo: 'abc123', fecha: new Date().toISOString(), de: 'Ventas Proveedor', asunto: 'RE: Cotización 3 laptops' } } : /acrobat/i.test(o.texto + o.pedido) ? { mails: 2, cambio: true, nombre: 'Adobe Acrobat Standard', cantidad: 1, plan: 'Anual', motivo: 'Al final se compró Standard en vez de Pro.', fuente: { hilo: 'def', fecha: new Date().toISOString(), de: 'Adobe', asunto: 'Tu pedido' } } : { mails: 1, cambio: false }, 700); },
     preguntarAsistente: (q, antes) => espera({ respuesta: 'Esto ya pasó antes y se resolvió así [1]:\n1. Abrí Servicios y reiniciá **Cola de impresión**.\n2. Borrá los trabajos trabados en C:\\Windows\\System32\\spool\\PRINTERS.\n3. Volvé a mandar la impresión. Si es la del piso 2, revisá también la guía [2].', encontrado: true, usadas: [1, 2], fuentes: [{ n: 1, tipo: 'ticket', titulo: 'La impresora no imprime, queda en cola', ref: tickets[0] ? tickets[0].tab + '#' + tickets[0].id : '', fecha: '2026-11-03' }, { n: 2, tipo: 'guia', titulo: '7. IMPRESORAS', ref: '#', fecha: '' }, { n: 3, tipo: 'ticket', titulo: 'No escanea a la carpeta', ref: 'x#1', fecha: '2025-08-01' }], base: new Date().toISOString(), N: 812 }, 900),
     buscarSlack: q => espera([{ canal: 'C1', canalNombre: '#soporte', dm: false, autor: 'Tomás Benítez', texto: 'El correo no anda desde la mañana, ' + q, ts: String(Date.now() / 1000 - 86400 * 3), hilo: '' }, { canal: 'D1', canalNombre: 'Mariela', dm: true, autor: 'Mariela', texto: 'Gracias por lo de la impresora ' + q, ts: String(Date.now() / 1000 - 7200), hilo: '' }], 120),
     getCalendario: (d, h) => espera({ eventos: (window.__ev || []).filter(e => e.inicio.slice(0, 10) <= h && (e.fin || e.inicio).slice(0, 10) >= d).sort((x, y) => x.inicio.localeCompare(y.inicio)), general: window.__gen }),
@@ -1827,7 +1827,7 @@ function abrirTicket(key) {
     <div class="f"><label>Solución</label><textarea id="tsol" placeholder="Qué se hizo para resolverlo (no escribas contraseñas)">${esc(t.solucion)}</textarea></div>
     <div class="note">${ic('lock', 2).replace('<svg', '<svg width="13" height="13" style="vertical-align:-2px"')} Si una contraseña aparece en el texto, la app la muestra tapada.</div>
   </div>
-  <div class="sf"><div style="margin-right:auto;display:flex;gap:8px;flex-wrap:wrap">${LIC_RX.test(t.ticket || '') ? `<button class="btn" data-act="licTicket" data-k="${esc(key)}">${ic('key', 2)} Registrar licencia</button>` : ''}<button class="btn" data-act="instr" data-k="${esc(key)}">${ic('book', 2)} Guardar como instructivo</button>${S.boot.integraciones.ia && !t.ok ? `<button class="btn" data-act="asTicket" data-k="${esc(key)}">${ic('spark', 2)} Preguntar al asistente</button>` : ''}${compraDe(t.ticket) && !(PREFS.stockTk || []).includes(key) ? `<button class="btn" data-act="stockTicket" data-k="${esc(key)}">${ic('box', 2)} Registrar en stock</button>` : ''}</div><button class="btn" data-act="guardarSol" data-k="${esc(key)}">Guardar solución</button>${t.ok ? `<button class="btn" data-act="reabrir" data-k="${esc(key)}">Reabrir</button>` : `<button class="btn pri" data-act="resolver" data-k="${esc(key)}">${ic('check', 2.4)} Marcar resuelto</button>`}</div>`);
+  <div class="sf"><div style="margin-right:auto;display:flex;gap:8px;flex-wrap:wrap">${LIC_RX.test(t.ticket || '') ? `<button class="btn" data-act="licTicket" data-k="${esc(key)}">${ic('key', 2)} Registrar licencia</button>` : ''}<button class="btn" data-act="instr" data-k="${esc(key)}">${ic('book', 2)} Guardar como instructivo</button>${S.boot.integraciones.ia && !t.ok ? `<button class="btn" data-act="asTicket" data-k="${esc(key)}">${ic('spark', 2)} Preguntar al asistente</button>` : ''}${compraItems(t.ticket).some((x, i) => !(PREFS.stockTk || []).includes(key + '~' + i)) && !(PREFS.stockTk || []).includes(key) ? `<button class="btn" data-act="stockTicket" data-k="${esc(key)}">${ic('box', 2)} Registrar en stock</button>` : ''}</div><button class="btn" data-act="guardarSol" data-k="${esc(key)}">Guardar solución</button>${t.ok ? `<button class="btn" data-act="reabrir" data-k="${esc(key)}">Reabrir</button>` : `<button class="btn pri" data-act="resolver" data-k="${esc(key)}">${ic('check', 2.4)} Marcar resuelto</button>`}</div>`);
 }
 async function cambiarTicket(key, cambios, msg) {
   const raw = S.boot.tickets.find(x => x.tab + '#' + x.id === key); if (!raw) return;
@@ -2619,6 +2619,7 @@ const chipStock = n => n <= 0 ? `<span class="chip crit">${n < 0 ? n : 'Sin stoc
 const chipTipo = t => /entrada|ingreso|devol|compra/i.test(t) ? `<span class="chip ok">${esc(t)}</span>` : `<span class="chip acc">${esc(t || '—')}</span>`;
 /* ───────────── Tickets que piden hardware (como "Tickets sobre licencias"): se registran como entrada en el stock ───────────── */
 const HW = [
+  ['Kit teclado y mouse', 'kits? (?:de )?teclados? y (?:mouses?|rat[oó]n(?:es)?)|combos? (?:de )?teclados? y (?:mouses?|rat[oó]n(?:es)?)'],
   ['Laptop', 'laptops?|notebooks?|portatil(?:es)?|portátil(?:es)?'], ['PC', 'pcs?|computadoras?|equipos? de escritorio|desktops?'], ['Monitor', 'monitor(?:es)?|pantallas?'],
   ['Mouse', 'mouses?|ratones|raton|ratón'], ['Teclado', 'teclados?'], ['Disco', 'discos?(?: duros?)?|ssds?'], ['Memoria RAM', 'memorias?(?: ram)?|rams?'],
   ['Cable', 'cables?'], ['Auriculares', 'auriculares?|headsets?|vinchas?'], ['Cámara web', 'webcams?|c[aá]maras? web'], ['Cargador', 'cargador(?:es)?'],
@@ -2627,28 +2628,42 @@ const HW = [
 ];
 const NUM_TXT = { un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, doce: 12, quince: 15, veinte: 20 };
 const COMPRA_RX = /\b(ped[ií]\w*|pid\w*|compr\w*|solicit\w*|adquiri\w*|cotiz\w*|encarg\w*|reponer|reposici[oó]n|faltan?|necesit\w+ (?:\w+ ){0,2}(?:nuev|otr)\w*)/i;
-function compraDe(texto) {
-  const s = String(texto || ''); if (!COMPRA_RX.test(s)) return null;
-  for (const [lab, pat] of HW) {
-    const rx = new RegExp('(?:\\b(\\d{1,3}|' + Object.keys(NUM_TXT).join('|') + ')\\s+(?:[a-záéíóúñ]+\\s+)?)?\\b(?:' + pat + ')\\b([^.,;:\\n()]*)', 'i');
-    const m = s.match(rx); if (!m) continue;
-    const q = m[1] ? (/^\d+$/.test(m[1]) ? +m[1] : NUM_TXT[m[1].toLowerCase()] || 1) : 1;
-    let mod = String(m[2] || '').replace(/^\s*(?:de\s+)?(?:modelo|marca|tipo)\s*:?\s*/i, '').split(/\s+(?:para|por|a|al|en|que|y|con|urgente|cuando|porque|ya|del|de la|de los|nuev[oa]s?)\b/i)[0].trim();
+/* Todo lo que pide un ticket: "3 laptops con teclado numérico y 3 kits de teclado y mouse" son 2 cosas (lo que va después de "con" es una característica). */
+function compraItems(texto) {
+  const s = String(texto || ''); if (!COMPRA_RX.test(s)) return [];
+  const nums = Object.keys(NUM_TXT).join('|'), hall = [];
+  HW.forEach(([lab, pat], pr) => {
+    const rx = new RegExp('(?:\\b(\\d{1,3}|' + nums + ')\\s+(?:[a-záéíóúñ]+\\s+){0,2}?)?\\b(' + pat + ')\\b', 'gi');
+    let m; while ((m = rx.exec(s))) { const fin = m.index + m[0].length; hall.push({ lab, pr, ini: m.index, nIni: fin - m[2].length, fin, n: m[1] }); rx.lastIndex = fin - m[2].length + 1; }
+  });
+  hall.sort((a, b) => a.nIni - b.nIni || (b.fin - b.nIni) - (a.fin - a.nIni) || a.pr - b.pr);
+  const out = [], usados = [];
+  for (const h of hall) {
+    if (usados.some(u => h.nIni < u.fin && h.fin > u.nIni)) continue;
+    const prev = usados[usados.length - 1] || null;
+    if (h.n && usados.some(u => u.nIni >= h.ini && u.nIni < h.nIni)) h.n = undefined; // el número era de otra cosa ("3 laptops con teclado")
+    usados.push(h);
+    const antes = s.slice(Math.max(0, h.nIni - 30), h.nIni);
+    if (!h.n && (/\b(con|sin|para|incluye|incluyendo)\s+(?:(?:el|la|los|las|un|una|su|sus)\s+)?$/i.test(antes) || (prev && /^\s+(?:de|del)\s+(?:(?:el|la|los|las|un|una|su|sus)\s+)?$/i.test(s.slice(prev.fin, h.nIni))))) continue;
+    if (out.some(o => o.tipo === h.lab)) continue;
+    const q = h.n ? (/^\d+$/.test(h.n) ? +h.n : NUM_TXT[h.n.toLowerCase()] || 1) : 1;
+    let mod = (s.slice(h.fin).match(/^[^.,;:\n()]*/) || [''])[0].replace(/^\s*(?:de\s+)?(?:modelo|marca|tipo)\s*:?\s*/i, '').split(/\s+(?:para|por|a|al|en|que|y|e|con|sin|urgente|cuando|porque|ya|del|de la|de los|nuev[oa]s?)\b/i)[0].trim();
     if (!/[a-z0-9]/i.test(mod) || mod.split(/\s+/).length > 6) mod = '';
-    return { tipo: lab, cantidad: Math.min(Math.max(q, 1), 500), modelo: mod, nombre: (lab + (mod ? ' ' + mod : '')).replace(/\s+/g, ' ').slice(0, 120) };
+    out.push({ tipo: h.lab, cantidad: Math.min(Math.max(q, 1), 500), modelo: mod, nombre: (h.lab + (mod ? ' ' + mod : '')).replace(/\s+/g, ' ').slice(0, 120) });
   }
-  return null;
+  return out;
 }
+const compraDe = texto => compraItems(texto)[0] || null;
 /* El material del stock que más se parece a lo pedido (o nada, si es un modelo nuevo). */
 function materialParecido(c) {
   const K = S.stock; if (!K || !c) return '';
   const mats = K.materiales.length ? K.materiales : K.items.map(i => i.item);
   const toks = x => normU(x).split(/[^a-z0-9]+/).filter(w => w.length > 1 && !['de', 'del', 'la', 'el', 'con', 'para', 'los', 'las'].includes(w)).map(w => w.length > 3 ? w.replace(/(es|s)$/, '').replace(/e$/, '') : w);
-  const pedido = toks(c.modelo || c.tipo);
+  const pedido = [...new Set(toks((c.tipo || '') + ' ' + (c.modelo || '')))];
   if (!pedido.length) return '';
   let mejor = '', pm = 0;
-  mats.forEach(m => { const t = toks(m), comunes = pedido.filter(w => t.includes(w)).length, p = comunes / pedido.length; if (p > pm) { pm = p; mejor = m; } });
-  return pm >= (c.modelo ? 0.75 : 1) ? mejor : '';
+  mats.forEach(m => { const t = toks(m); if (!t.length) return; const comunes = pedido.filter(w => t.includes(w)).length, p = comunes / pedido.length, q = comunes / t.length; if (p >= (c.modelo ? 0.75 : 1) && q >= (c.modelo ? 0.5 : 1) && p + q > pm) { pm = p + q; mejor = m; } });
+  return mejor;
 }
 /* ───────────── Pedidos: antes de registrar, mira los mails posteriores al ticket (si se acordó otro modelo o cantidad, manda eso) ───────────── */
 const PMC = (() => { try { return JSON.parse(localStorage.getItem('pmCache') || '{}'); } catch (e) { return {}; } })();
@@ -2657,7 +2672,7 @@ function pmGuardar(key, r) {
   const ks = Object.keys(PMC).sort((a, b) => PMC[b].t - PMC[a].t); ks.slice(150).forEach(k => delete PMC[k]);
   try { localStorage.setItem('pmCache', JSON.stringify(PMC)); } catch (e) {}
 }
-const formasHW = tipo => { const e = HW.find(x => x[0] === tipo); if (!e) return [tipo]; return [...new Set(e[1].split('|').flatMap(a => { a = a.replace(/\[([^\]])[^\]]*\]/g, '$1'); return [a.replace(/\(\?:[^)]*\)\?/g, '').replace(/.\?/g, ''), a.replace(/\(\?:([^|)]*)[^)]*\)\??/g, '$1').replace(/\?/g, '')]; }))].filter(w => /^[a-záéíóúñ ]{2,25}$/i.test(w)); };
+const formasHW = tipo => { if (tipo === 'Kit teclado y mouse') return ['kit teclado', 'kit de teclado', 'teclado y mouse', 'combo teclado']; const e = HW.find(x => x[0] === tipo); if (!e) return [tipo]; return [...new Set(e[1].split('|').flatMap(a => { a = a.replace(/\[([^\]])[^\]]*\]/g, '$1'); return [a.replace(/\(\?:[^)]*\)\?/g, '').replace(/.\?/g, ''), a.replace(/\(\?:([^|)]*)[^)]*\)\??/g, '$1').replace(/\?/g, '')]; }))].filter(w => /^[a-záéíóúñ ]{2,25}$/i.test(w)); };
 function palabrasCompra(c) {
   const marcas = String(c.modelo || '').split(/\s+/).filter(w => /^[a-záéíóúñ][a-záéíóúñ0-9-]{2,}$/i.test(w) && !/^(pro|plus|max|mini|para|con|del|los|las|nuev[oa]s?)$/i.test(w)).slice(0, 2);
   return formasHW(c.tipo).slice(0, 6).concat(marcas);
@@ -2678,13 +2693,13 @@ async function pedidoMails(key, o, aplicar, volver) {
     return pmNota(`<b>Según tus mails cambió el pedido:</b> ${esc(r.motivo || '')}<br>Lo saqué del mail ${pmFuente(r.fuente)} y ya lo cargué. <button class="btn sm" data-act="pmVolver" style="margin-top:6px">Usar lo del ticket</button>`);
   }
   if (r.sinIA) return pmNota(`Hay ${r.mails} mail${r.mails === 1 ? '' : 's'} sobre esto después del ticket, pero sin clave de IA en Ajustes no los puedo leer. Revisá si cambió algo:<br>${(r.lista || []).map(f => '• ' + pmFuente(f)).join('<br>')}`);
-  delete PMC[key];
+  pmGuardar(key, { cambio: false });
   pmNota(r.mails ? `Revisé ${r.mails} mail${r.mails === 1 ? '' : 's'} desde el ticket: no cambia el modelo ni la cantidad.` : 'No encontré mails sobre este pedido después del ticket.');
 }
 function ticketsCompra() {
   if (!S.T) return [];
   const ya = new Set(PREFS.stockTk || []);
-  return S.T.filter(t => t.dias != null && t.dias <= 60 && !ya.has(t.key)).map(t => { let c = compraDe(t.ticket); const m = PMC[t.key]; if (c && m && m.cambio) c = Object.assign({}, c, { modelo: m.nombre, nombre: m.nombre, cantidad: m.cantidad || c.cantidad, mail: true }); return { t, c }; }).filter(x => x.c)
+  return S.T.filter(t => t.dias != null && t.dias <= 60 && !ya.has(t.key)).flatMap(t => { const I = compraItems(t.ticket); return I.map((c0, n) => { const k = t.key + '~' + n, m = PMC[k]; if (ya.has(k)) return null; const c = m && m.cambio ? Object.assign({}, c0, { modelo: m.nombre, nombre: m.nombre, cantidad: m.cantidad || c0.cantidad, mail: true }) : c0; return { t, c, c0, k, n, tot: I.length }; }).filter(Boolean); })
     .sort((a, b) => (a.t.dias || 0) - (b.t.dias || 0));
 }
 function marcarStockTk(key) {
@@ -2692,17 +2707,34 @@ function marcarStockTk(key) {
   try { localStorage.setItem('prefs', JSON.stringify(PREFS)); } catch (x) {}
   api('guardarPrefs', PREFS).catch(() => {});
 }
+const pmPedido = (t, c) => ({ tipo: 'hardware', texto: t.ticket, fecha: t.fecha, pedido: c.nombre, cantidad: c.cantidad, palabras: palabrasCompra(c) });
+/* Revisa solo (de a uno, una vez por sesión) los mails de los pedidos de la tarjeta, para que ya muestre el modelo acordado. */
+function pmPrecargar(L) {
+  if (S.pmAuto || S.pmHecho) return;
+  const pend = L.filter(x => !PMC[x.k] || Date.now() - PMC[x.k].t > 6 * 36e5).slice(0, 6);
+  if (!pend.length) return;
+  S.pmAuto = true;
+  if (S.view === 'inventario' && !$('#veil').classList.contains('on')) setTimeout(renderSuave, 0);
+  (async () => {
+    for (const x of pend) { try { const r = await api('pedidoSegunMails', pmPedido(x.t, x.c0)); pmGuardar(x.k, r.cambio ? r : { cambio: false }); } catch (e) { break; } }
+    S.pmAuto = false; S.pmHecho = true;
+    if (S.view === 'inventario' && !$('#veil').classList.contains('on')) renderSuave();
+  })();
+}
 function stockDesdeTicket(key) {
-  const t = S.T.find(x => x.key === key), c = t && compraDe(t.ticket); if (!c) return;
+  const tk = key.split('~')[0], t = S.T.find(x => x.key === tk); if (!t) return;
+  const I = compraItems(t.ticket), hechos = PREFS.stockTk || [];
+  let n = key.includes('~') ? +key.split('~')[1] : I.findIndex((x, i) => !hechos.includes(tk + '~' + i));
+  if (n < 0) n = 0; const c = I[n]; if (!c) return; key = tk + '~' + n;
   const ex = materialParecido(c);
-  movStock('Entrada', ex || '__nuevo', { nombre: c.nombre, cantidad: c.cantidad, tk: key, txt: t.ticket });
+  movStock('Entrada', ex || '__nuevo', { nombre: c.nombre, cantidad: c.cantidad, tk: key, txt: t.ticket + (I.length > 1 ? `  (pedido ${n + 1} de ${I.length}: ${c.cantidad} × ${c.nombre})` : '') });
   const poner = (mat, nom, cant) => {
     const s = $('#mv_m'); if (!s) return;
     s.value = mat; const nuevo = mat === '__nuevo', w = $('#mv_nwrap'); if (w) w.style.display = nuevo ? '' : 'none';
     const i = $('#mv_mn'); if (i) i.value = nom; if (cant > 0) $('#mv_c').value = cant;
     const d = $('#mv_donde'); if (d) d.textContent = nuevo ? 'Este modelo no está en el stock: se agrega como material nuevo. Si ya lo tenés con otro nombre, elegilo en Material.' : 'Encontré este modelo en el stock: se suma ahí. Si es otro, elegí Material nuevo.';
   };
-  pedidoMails(key, { tipo: 'hardware', texto: t.ticket, fecha: t.fecha, pedido: c.nombre, cantidad: c.cantidad, palabras: palabrasCompra(c) },
+  pedidoMails(key, pmPedido(t, c),
     r => poner(materialParecido({ tipo: c.tipo, modelo: r.nombre }) || '__nuevo', r.nombre, r.cantidad),
     () => poner(ex || '__nuevo', c.nombre, c.cantidad));
 }
@@ -2715,7 +2747,7 @@ function vStock(tabs) {
   const M = K.movimientos.filter(m => !q || normU(m.material + ' ' + m.persona).includes(q)).slice(0, 25);
   return head('Inventario', 'Stock de materiales de tu planilla Movimientos', `${tabs}${K.url ? `<a class="btn" href="${esc(K.url)}">${ic('ext')} Planilla</a>` : ''}<button class="btn" data-act="movStock" data-t="Entrada" data-m="__nuevo">${ic('plus', 2.2)} Material nuevo</button><button class="btn" data-act="movStock" data-t="Entrada">${ic('down', 2.2)} Entrada</button><button class="btn pri" data-act="movStock" data-t="Salida">${ic('swap', 2)} Entrega</button>`) + `
   ${K.error ? `<div class="note" style="margin-bottom:16px"><b>No pude leer la planilla de stock.</b> ${esc(K.error)}</div>` : ''}
-  ${(TC => TC.length ? `<div class="card" style="padding:8px 14px;margin-bottom:16px"><h3 style="margin:8px 4px 2px">Tickets que piden hardware</h3><div class="cap" style="margin:0 4px 6px">Pedidos de compra de los últimos 60 días. Cuando llega, registrá la entrada: si el modelo ya está en el stock se suma ahí, y si no, se agrega como material nuevo.</div><div class="list">${TC.map(({ t, c }) => { const ex = materialParecido(c); return `<div class="row" data-tk="${esc(t.key)}">${av(t.nombre)}<div class="main"><div class="t">${esc(t.ticket)}</div><div class="s">${esc(t.nombre || 'Sin usuario')} · ${fmtF(t.fecha)} · <b>${c.cantidad} × ${esc(ex || c.nombre)}</b> ${c.mail ? '<span class="chip">Según mail</span> ' : ''}${ex ? '<span class="chip ok">Ya está en el stock</span>' : '<span class="chip acc">Modelo nuevo</span>'}</div></div><div class="r" style="display:flex;gap:8px"><button class="btn" data-act="stockIgnorar" data-k="${esc(t.key)}">No es</button><button class="btn pri" data-act="stockTicket" data-k="${esc(t.key)}">${ic('plus', 2.2)} Registrar entrada</button></div></div>`; }).join('')}</div></div>` : '')(ticketsCompra())}
+  ${(TC => (TC.length && after(() => pmPrecargar(TC)), TC.length) ? `<div class="card" style="padding:8px 14px;margin-bottom:16px"><h3 style="margin:8px 4px 2px">Tickets que piden hardware</h3><div class="cap" style="margin:0 4px 6px">Pedidos de compra de los últimos 60 días. Cuando llega, registrá la entrada: si el modelo ya está en el stock se suma ahí, y si no, se agrega como material nuevo.</div><div class="list">${TC.map(({ t, c, k, n, tot }) => { const ex = materialParecido(c); return `<div class="row" data-tk="${esc(t.key)}">${av(t.nombre)}<div class="main"><div class="t">${esc(t.ticket)}</div><div class="s">${esc(t.nombre || 'Sin usuario')} · ${fmtF(t.fecha)} · ${tot > 1 ? `${n + 1} de ${tot}: ` : ''}<b>${c.cantidad} × ${esc(ex || c.nombre)}</b> ${c.mail ? '<span class="chip">Según mail</span> ' : !PMC[k] && S.pmAuto ? '<span class="chip">Revisando mails…</span> ' : ''}${ex ? '<span class="chip ok">Ya está en el stock</span>' : c.modelo ? '<span class="chip acc">Modelo nuevo</span>' : '<span class="chip pend">Falta el modelo</span>'}</div></div><div class="r" style="display:flex;gap:8px"><button class="btn" data-act="stockIgnorar" data-k="${esc(k)}">No es</button><button class="btn pri" data-act="stockTicket" data-k="${esc(k)}">${ic('plus', 2.2)} Registrar entrada</button></div></div>`; }).join('')}</div></div>` : '')(ticketsCompra())}
   <div class="grid g4" style="margin-bottom:16px">
     <div class="card tile"><div class="lab">Materiales</div><div class="num">${fmtN(K.items.length)}</div><div class="foot">${fmtN(K.items.reduce((a, i) => a + Math.max(i.stock, 0), 0))} unidades en stock</div></div>
     <div class="card tile"><div class="lab">Sin stock</div><div class="num ${agot ? 'down' : ''}">${agot}</div><div class="foot">hay que reponer</div></div>
