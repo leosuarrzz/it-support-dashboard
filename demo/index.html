@@ -125,6 +125,9 @@ select.sel{appearance:none;-webkit-appearance:none;border:0;background:var(--fil
 .asfs{display:flex;flex-direction:column;gap:6px}.asf{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:var(--fill);border:0;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer;text-decoration:none;min-width:0}.asf:hover{filter:brightness(.97)}
 .asf .asn{width:18px;height:18px;border-radius:9px;background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:600;display:grid;place-items:center;flex:none}.asf svg{width:15px;height:15px;flex:none;color:var(--text2)}.asf .ast{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.asf .asm{color:var(--text3);font-size:12px;white-space:nowrap}
 .asf.marcada{outline:2px solid var(--accent)}
+.recadd{display:flex;align-items:center;gap:10px}.recadd>svg{width:18px;height:18px;color:var(--text3);flex:none}.recadd #rec_n{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:15px;color:inherit;outline:none}.recadd #rec_f{border:1px solid var(--glass-brd,rgba(0,0,0,.1));border-radius:10px;padding:6px 8px;background:var(--fill);color:inherit;font:inherit;font-size:13px}
+.recck{width:22px;height:22px;border-radius:11px;border:2px solid var(--text3);background:transparent;display:grid;place-items:center;flex:none;cursor:pointer;padding:0;color:#fff}.recck:hover{border-color:var(--accent)}.recck.on{background:var(--good,#34c759);border-color:var(--good,#34c759)}.recck svg{width:13px;height:13px}
+.row.rec.hecho .t{text-decoration:line-through;color:var(--text2)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
 table.tb{width:100%;border-collapse:collapse;font-size:13.5px}
 .tb th{text-align:left;font-weight:500;color:var(--text2);font-size:12px;padding:8px 10px;border-bottom:1px solid var(--sep);white-space:nowrap;position:sticky;top:0;background:var(--card)}
@@ -732,6 +735,11 @@ window.__avisos = { configurado: true, url: '#', puedePublicar: true, visto: 0, 
       { clave: 'F-2', fila: 14, marca: new Date(now - 4 * 864e5).toISOString(), nombre: 'Ignacio Techera', ingreso: iso(-2), ingresoTexto: '', sector: 'Comercial', superior: '', solicitante: '', cuentas: 'Google ACME', empresa: 'ACME', campos: [['Nombre y Apellido', 'Ignacio Techera']] },
       { clave: 'F-3', fila: 13, marca: new Date(now - 200 * 864e5).toISOString(), nombre: 'Persona Vieja', ingreso: '', ingresoTexto: '01/09', sector: 'Mesa', superior: '', solicitante: '', cuentas: 'Google ACME2', empresa: 'ACME SUR', campos: [['Nombre y Apellido', 'Persona Vieja']] },
     ] },
+    Recordatorios: [
+      { _fila: 2, ID: 'REC-0001', Recordatorio: 'Renovar el certificado del portal', Detalle: 'Pedir el CSR al proveedor', Fecha: iso(-1), Estado: 'Pendiente', Creado: iso(-10), 'Hecho el': '' },
+      { _fila: 3, ID: 'REC-0002', Recordatorio: 'Revisar backups del viernes', Detalle: '', Fecha: iso(3), Estado: 'Pendiente', Creado: iso(-2), 'Hecho el': '' },
+      { _fila: 4, ID: 'REC-0003', Recordatorio: 'Cambiar tóner de la impresora del 2do piso', Detalle: '', Fecha: '', Estado: 'Hecho', Creado: iso(-20), 'Hecho el': iso(-5) },
+    ],
     Proveedores: [
       { _fila: 2, ID: 'PV-0001', Nombre: 'Servicio técnico externo', Servicio: 'Soporte de PCs y redes', Contacto: 'Mesa de ayuda', 'Teléfono': '2900 0000', Email: 'soporte@proveedor-demo.com', 'Web o portal': '', 'Horario de soporte': 'L a V, 9 a 18 h', 'Contrato hasta': iso(70), Notas: '' },
       { _fila: 3, ID: 'PV-0002', Nombre: 'Proveedor de internet', Servicio: 'Fibra y enlace de respaldo', Contacto: 'Ejecutivo de cuenta', 'Teléfono': '0800 0000', Email: '', 'Web o portal': '', 'Horario de soporte': '24/7', 'Contrato hasta': '', Notas: '' },
@@ -983,11 +991,11 @@ function prep() {
 const pendientes = () => S.T.filter(t => t.pend).sort((a, b) => (b.dias || 0) - (a.dias || 0));
 
 /* ───────────── Navegación ───────────── */
-const COLV = { inicio: ['#5ac8fa', '#007aff'], avisos: ['#ffb35c', '#ff6a3d'], calendario: ['#ff7b9c', '#e8335a'], tickets: ['#ffb340', '#ff7a00'], mensajes: ['#5fe07c', '#21a83f'], stats: ['#c58bff', '#8e4dff'], inventario: ['#5ee0d2', '#00a8a0'], prestamos: ['#8e9bff', '#5856d6'], vencimientos: ['#ff8a80', '#ff3b30'], licencias: ['#ffd60a', '#ff9f0a'], instructivos: ['#9be15d', '#30a14e'], asistente: ['#a5b4ff', '#6e56f8'], jsm: ['#6aa8ff', '#1868db'], altas: ['#ff8ec7', '#ff2d78'], proveedores: ['#e0b77a', '#a2723c'], personas: ['#7fd8ff', '#0a9bd6'], ajustes: ['#b8b8c2', '#7c7c88'], tema: ['#6e6e8c', '#2f2f45'] };
+const COLV = { inicio: ['#5ac8fa', '#007aff'], avisos: ['#ffb35c', '#ff6a3d'], calendario: ['#ff7b9c', '#e8335a'], recordatorios: ['#ffd36e', '#f5a100'], tickets: ['#ffb340', '#ff7a00'], mensajes: ['#5fe07c', '#21a83f'], stats: ['#c58bff', '#8e4dff'], inventario: ['#5ee0d2', '#00a8a0'], prestamos: ['#8e9bff', '#5856d6'], vencimientos: ['#ff8a80', '#ff3b30'], licencias: ['#ffd60a', '#ff9f0a'], instructivos: ['#9be15d', '#30a14e'], asistente: ['#a5b4ff', '#6e56f8'], jsm: ['#6aa8ff', '#1868db'], altas: ['#ff8ec7', '#ff2d78'], proveedores: ['#e0b77a', '#a2723c'], personas: ['#7fd8ff', '#0a9bd6'], ajustes: ['#b8b8c2', '#7c7c88'], tema: ['#6e6e8c', '#2f2f45'] };
 const ntile = (k, i) => `<span class="nt" style="--c1:${COLV[k][0]};--c2:${COLV[k][1]}">${ic(i, 2)}</span>`;
 const tic = (k, i) => `<span class="ti" style="--c1:${COLV[k][0]};--c2:${COLV[k][1]}">${ic(i, 2.2)}</span>`;
 const VISTAS = [
-  ['inicio', 'Inicio', 'home', 'Soporte'], ['avisos', 'Avisos', 'bell'], ['calendario', 'Calendario', 'cal'], ['tickets', 'Tickets', 'ticket'], ['jsm', 'Ticket Jira', 'plus'], ['mensajes', 'Mensajes', 'chat'], ['stats', 'Estadísticas', 'chart'], ['instructivos', 'Instructivos', 'book'], ['asistente', 'Asistente', 'spark'],
+  ['inicio', 'Inicio', 'home', 'Soporte'], ['avisos', 'Avisos', 'bell'], ['calendario', 'Calendario', 'cal'], ['recordatorios', 'Recordatorios', 'clock'], ['tickets', 'Tickets', 'ticket'], ['jsm', 'Ticket Jira', 'plus'], ['mensajes', 'Mensajes', 'chat'], ['stats', 'Estadísticas', 'chart'], ['instructivos', 'Instructivos', 'book'], ['asistente', 'Asistente', 'spark'],
   ['inventario', 'Inventario', 'box', 'Activos'], ['prestamos', 'Préstamos', 'swap'], ['vencimientos', 'Vencimientos', 'cal'], ['licencias', 'Licencias', 'key'],
   ['altas', 'Altas y bajas', 'person', 'Gestión'], ['proveedores', 'Proveedores', 'truck'], ['personas', 'Personas', 'people'], ['ajustes', 'Ajustes', 'gear'],
 ];
@@ -997,7 +1005,7 @@ function renderNav() {
   const al = alertas();
   const nn = notifNuevas();
   const antB = {}; $('#side').querySelectorAll('.nav[data-go]').forEach(b => { const x = b.querySelector('.badge'); antB[b.dataset.go] = x ? x.textContent : ''; });
-  const badge = { inicio: nn.total || '', avisos: nn.avisos || '', tickets: np, mensajes: nm || '', vencimientos: al.venc || '', prestamos: al.prest || '', altas: al.altas || '', licencias: (S.col && ticketsLicencia().length) || '' };
+  const badge = { inicio: nn.total || '', avisos: nn.avisos || '', tickets: np, mensajes: nm || '', vencimientos: al.venc || '', prestamos: al.prest || '', altas: al.altas || '', recordatorios: al.rec || '', licencias: (S.col && ticketsLicencia().length) || '' };
   $('#side').innerHTML = `
     <div class="brand"><div class="logo">A</div><div><b>Soporte IT</b><span>ACME · ACME SUR</span></div></div>
     <button class="buscarbtn" data-act="buscar" title="Buscar en toda la app">${ic('search', 2)}<span>Buscar</span><kbd>Ctrl K</kbd></button>
@@ -1025,7 +1033,7 @@ function navPill() {
 function go(v) { const igual = S.view === v; if (!igual) contarNums.ya = {}; S.view = v; renderNav(); render(!igual); window.scrollTo({ top: 0, behavior: igual ? 'smooth' : 'auto' }); if (v === 'mensajes' && S.msg.gmail && Date.now() - (S.msg.gmailT || 0) > 60000) refrescoMail(); }
 function render(anim) {
   const m = $('#main');
-  const f = { inicio: vInicio, avisos: vAvisos, calendario: vCalendario, tickets: vTickets, mensajes: vMensajes, stats: vStats, inventario: vInventario, prestamos: vPrestamos, vencimientos: vVencimientos, licencias: vLicencias, instructivos: vInstructivos, asistente: vAsistente, jsm: vJsm, altas: vAltas, proveedores: vProveedores, personas: vPersonas, ajustes: vAjustes }[S.view];
+  const f = { inicio: vInicio, avisos: vAvisos, calendario: vCalendario, recordatorios: vRecordatorios, tickets: vTickets, mensajes: vMensajes, stats: vStats, inventario: vInventario, prestamos: vPrestamos, vencimientos: vVencimientos, licencias: vLicencias, instructivos: vInstructivos, asistente: vAsistente, jsm: vJsm, altas: vAltas, proveedores: vProveedores, personas: vPersonas, ajustes: vAjustes }[S.view];
   /* La lista de la izquierda (mails o chats) no vuelve al principio cuando abrís algo: se guarda dónde estaba. */
   const lp = m.querySelector('.split>.pane'), cl = [S.view, S.msg.tab, S.msg.gfiltro, S.msg.gq].join('|'), lt = lp && render.cl === cl ? lp.scrollTop : 0;
   const cb = render.cambio || ''; render.cambio = '';
@@ -1575,7 +1583,7 @@ async function refrescoCanal() {
   } catch (e) {}
 }
 const PULSO = { mail: null, corriendo: false, t: 0, tSlack: 0, tNotif: Date.now(), datos: null, pend: {} };
-const VISTAS_DATOS = ['tickets', 'stats', 'altas', 'personas', 'inventario', 'prestamos', 'vencimientos', 'licencias', 'proveedores'];
+const VISTAS_DATOS = ['recordatorios', 'tickets', 'stats', 'altas', 'personas', 'inventario', 'prestamos', 'vencimientos', 'licencias', 'proveedores'];
 /* Trae de nuevo lo que cambió en las planillas (tickets, personas, altas, inventario…) y redibuja sin perder lo que estás escribiendo.
    Si tenés una ficha abierta, espera a que la cierres. */
 async function refrescarDatos() {
@@ -2728,6 +2736,7 @@ const COLS = {
   Prestamos: { titulo: 'préstamo', campos: [['Equipo', 'list:eq'], ['Persona', 'list:pers'], ['Desde', 'date'], ['Devolución prevista', 'date'], ['Devuelto el', 'date'], ['Estado', 'select', ['Prestado', 'Devuelto']], ['Notas', 'textarea']] },
   Altas: { titulo: 'alta o baja', campos: [['Tipo', 'select', ['Alta', 'Baja']], ['Persona', 'list:pers'], ['Empresa', 'select', ['ACME', 'ACME SUR', 'PARTNER']], ['Sector', 'list:sect'], ['Fecha', 'date'], ['Notas', 'textarea']] },
   Licencias: { titulo: 'licencia', campos: [['Producto', 'list:prod'], ['Plan', 'text'], ['Persona', 'list:pers'], ['Email', 'text'], ['Empresa', 'select', ['ACME', 'ACME SUR', 'PARTNER']], ['Desde', 'date'], ['Estado', 'select', ['Asignada', 'Libre', 'Dada de baja']], ['Notas', 'textarea']] },
+  Recordatorios: { titulo: 'recordatorio', campos: [['Recordatorio', 'text'], ['Fecha', 'date'], ['Estado', 'select', ['Pendiente', 'Hecho']], ['Detalle', 'textarea']] },
   Proveedores: { titulo: 'proveedor', campos: [['Nombre', 'text'], ['Servicio', 'text'], ['Contacto', 'text'], ['Teléfono', 'text'], ['Email', 'text'], ['Web o portal', 'text'], ['Horario de soporte', 'text'], ['Contrato hasta', 'date'], ['Notas', 'textarea']] },
 };
 /* Borrar o desasignar pide un segundo toque: el botón cambia por unos segundos y hay que tocarlo de nuevo. */
@@ -2742,7 +2751,7 @@ const diasHasta = iso => iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? Math.round((ne
 const chipDias = n => n == null ? '<span class="chip">Sin fecha</span>' : n < 0 ? `<span class="chip crit">Vencido hace ${-n} d</span>` : n === 0 ? '<span class="chip crit">Vence hoy</span>' : n <= 30 ? `<span class="chip pend">En ${n} d</span>` : n <= 90 ? `<span class="chip acc">En ${n} d</span>` : `<span class="chip">En ${n} d</span>`;
 async function cargarCol(silencioso) {
   try { S.col = await api('getColecciones'); renderNav(); render(); }
-  catch (e) { if (!silencioso) falla(e); S.col = { Vencimientos: [], Licencias: [], Altas: [], Prestamos: [], Proveedores: [], error: String(e.message || e) }; render(); }
+  catch (e) { if (!silencioso) falla(e); S.col = { Recordatorios: [], Vencimientos: [], Licencias: [], Altas: [], Prestamos: [], Proveedores: [], error: String(e.message || e) }; render(); }
 }
 function itemsVenc() {
   const L = ((S.col && S.col.Vencimientos) || []).filter(v => v.Estado !== 'Cancelado' && v.Estado !== 'Renovado')
@@ -2845,6 +2854,7 @@ function alertas() {
     venc: itemsVenc().filter(x => x.dias != null && x.dias <= 30 && relevante(x)).length,
     prest: S.col.Prestamos.filter(prestVencido).length,
     altas: S.col.Altas.filter(r => r.Estado !== 'Completada').length + formPend(false).length,
+    rec: recPend().filter(r => r.dias != null && r.dias <= 0).length,
   };
 }
 function atencionCard() {
@@ -2856,6 +2866,7 @@ function atencionCard() {
     .concat(P.map(p => `<div class="row" data-reg="Prestamos:${p._fila}"><div class="av" style="background:#ff375f">${ic('swap', 2).replace('<svg', '<svg width="17" height="17"')}</div><div class="main"><div class="t">${esc(p.Persona)} no devolvió</div><div class="s">${esc(p.Equipo)}</div></div><div class="r"><span class="chip crit">Atrasado ${-diasHasta(p['Devolución prevista'])} d</span></div></div>`))
     .concat(formPend(false).slice(0, 3).map(f => `<div class="row" data-act="verForm" data-k="${esc(f.clave)}"><div class="av" style="background:#ff2d78">${ic('person', 2).replace('<svg', '<svg width="17" height="17"')}</div><div class="main"><div class="t">Ingreso de ${esc(f.nombre)}</div><div class="s">Formulario · ${esc(f.sector || '—')} · ingresa ${esc(ingresaTxt(f))}</div></div><div class="r"><span class="chip acc">Sin iniciar</span></div></div>`))
     .concat(A.map(r => { const { tot, h } = avance(r); return `<div class="row" data-reg="Altas:${r._fila}"><div class="av" style="background:${r.Tipo === 'Baja' ? '#8e8e93' : '#34c759'}">${ic('person', 2).replace('<svg', '<svg width="17" height="17"')}</div><div class="main"><div class="t">${esc(r.Tipo)} de ${esc(r.Persona)}</div><div class="s">${h} de ${tot} pasos</div></div><div class="r"><div class="prog"><span style="width:${h / tot * 100}%"></span></div></div></div>`; }));
+  recPend().filter(r => r.dias != null && r.dias <= 0).slice(0, 3).reverse().forEach(r => rows.unshift(`<div class="row" data-reg="Recordatorios:${r._fila}"><div class="av" style="background:#f5a100">${ic('clock', 2).replace('<svg', '<svg width="17" height="17"')}</div><div class="main"><div class="t">${esc(r.Recordatorio)}</div><div class="s">Recordatorio${r.Detalle ? ' · ' + esc(String(r.Detalle).slice(0, 80)) : ''}</div></div><div class="r">${chipRec(r.dias)}</div></div>`));
   return `<div class="card"><h3>Para tener en cuenta</h3><div class="cap">Vencimientos de los próximos 30 días, préstamos atrasados y altas o bajas en curso</div><div class="list">${rows.join('') || '<div class="empty"><b>Nada urgente</b>No hay vencimientos ni préstamos atrasados.</div>'}</div></div>`;
 }
 function colCarga(titulo) { after(() => cargarCol()); return head(titulo, 'Cargando…') + '<div class="card"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>'; }
@@ -3140,7 +3151,7 @@ function vProveedores() {
 
 function abrirReg(c, fila, tipo, pre) {
   const def = COLS[c]; const R = (S.col && S.col[c]) || [];
-  const r = fila ? R.find(x => String(x._fila) === String(fila)) || {} : { Tipo: tipo || undefined, Estado: c === 'Prestamos' ? 'Prestado' : c === 'Vencimientos' ? 'Activo' : c === 'Licencias' ? 'Asignada' : undefined, Producto: c === 'Licencias' && S.licProd !== 'todos' ? S.licProd : undefined, Desde: c === 'Prestamos' || c === 'Licencias' ? hoyISO() : undefined, Fecha: c === 'Altas' ? hoyISO() : undefined };
+  const r = fila ? R.find(x => String(x._fila) === String(fila)) || {} : { Tipo: tipo || undefined, Estado: c === 'Recordatorios' ? 'Pendiente' : c === 'Prestamos' ? 'Prestado' : c === 'Vencimientos' ? 'Activo' : c === 'Licencias' ? 'Asignada' : undefined, Producto: c === 'Licencias' && S.licProd !== 'todos' ? S.licProd : undefined, Desde: c === 'Prestamos' || c === 'Licencias' ? hoyISO() : undefined, Fecha: c === 'Altas' ? hoyISO() : undefined };
   if (!fila && pre) Object.assign(r, pre);
   const listas = {
     pers: [...new Set((S.boot.personas || []).map(p => p.usuario).concat(S.T.filter(t => t.anio >= new Date().getFullYear() - 1).map(t => t.nombre)).filter(Boolean))].sort(),
@@ -3166,17 +3177,18 @@ function abrirReg(c, fila, tipo, pre) {
     const pz = personaDe(r.Persona || ''), enPer = pz && (r.Tipo === 'Baja' ? /^no$/i.test(String(pz.activo).trim()) : !/^no$/i.test(String(pz.activo).trim()));
     extra = (fF ? `<h3 style="margin:6px 0 8px">Lo que pidió el formulario</h3>${fichaForm(fF)}` : '') + `<h3 style="margin:6px 0 4px">Checklist de ${esc((r.Tipo || 'alta').toLowerCase())} <span style="color:var(--text2);font-weight:400;font-size:13px;margin-left:auto">${hechos.length} de ${pasos.length}</span></h3><div class="list" style="margin-bottom:14px">${pasos.map(([k, l]) => `<div class="check ${hechos.includes(k) ? 'on' : ''}" data-act="paso" data-f="${fila}" data-p="${k}"><div class="bx">${hechos.includes(k) ? ic('check', 3).replace('<svg', '<svg width="13" height="13"') : ''}</div><span>${esc(l)}</span></div>`).join('')}</div>` + (r.Estado === 'Completada' ? `<div class="note" style="margin-bottom:14px;display:flex;gap:10px;align-items:center"><span style="flex:1">${enPer ? (r.Tipo === 'Baja' ? 'En Personas figura como inactivo.' : `Está en Personas${pz.sector ? ' (' + esc(pz.sector) + ')' : ''}.`) : (r.Tipo === 'Baja' ? 'Todavía figura como activo en Personas.' : 'Todavía no está en Personas.')}</span>${enPer ? '' : `<button class="btn sm" data-act="altaPersona" data-f="${fila}">${r.Tipo === 'Baja' ? 'Marcar inactivo' : 'Agregar a Personas'}</button>`}</div>` : (r.Tipo === 'Baja' ? '' : '<div class="note" style="margin-bottom:14px">Cuando marques el último paso, la persona entra sola a Personas con su sector y empresa.</div>'));
   }
-  const tituloH = fila ? (c === 'Altas' ? `${esc(r.Tipo)} de ${esc(r.Persona)}` : esc(r.Nombre || r.Equipo || (r.Producto ? r.Producto + (r.Persona ? ' · ' + r.Persona : '') : '') || 'Editar')) : `${c === 'Licencias' ? 'Nueva' : 'Nuevo'} ${def.titulo}${c === 'Altas' ? ': ' + esc(tipo || 'Alta').toLowerCase() : ''}`;
+  const tituloH = fila ? (c === 'Altas' ? `${esc(r.Tipo)} de ${esc(r.Persona)}` : esc(r.Recordatorio || r.Nombre || r.Equipo || (r.Producto ? r.Producto + (r.Persona ? ' · ' + r.Persona : '') : '') || 'Editar')) : `${c === 'Licencias' ? 'Nueva' : 'Nuevo'} ${def.titulo}${c === 'Altas' ? ': ' + esc(tipo || 'Alta').toLowerCase() : ''}`;
   sheet(`<div class="sh"><h2>${tituloH}</h2><button class="btn ghost x" data-act="cerrar">${ic('close')}</button></div>
   <div class="sb">${extra}<div class="f2">${def.campos.map(campo).join('')}</div>${c === 'Prestamos' ? '<div class="note">Si el equipo está en el inventario, su estado se actualiza solo (Prestado o En stock).</div>' : ''}${c === 'Altas' && !fila ? '<div class="note">Al guardar se abre el checklist con todos los pasos.</div>' : ''}</div>
-  <div class="sf">${fila ? `<button class="btn danger" data-act="borrarReg" data-c="${c}" data-f="${fila}">${ic('trash', 2)} Eliminar</button>` : ''}${c === 'Licencias' && fila && r.Persona && r.Estado !== 'Libre' ? `<button class="btn" data-act="licLiberar" data-f="${fila}">Desasignar</button>` : ''}${c === 'Prestamos' && fila && r.Estado !== 'Devuelto' ? `<button class="btn" data-act="devuelto" data-f="${fila}">${ic('check', 2.4)} Marcar devuelto</button>` : ''}<span style="flex:1"></span><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarReg" data-c="${c}" data-f="${fila || ''}" data-tipo="${esc(tipo || '')}">Guardar</button></div>`);
+  <div class="sf">${fila && c !== 'Recordatorios' ? `<button class="btn danger" data-act="borrarReg" data-c="${c}" data-f="${fila}">${ic('trash', 2)} Eliminar</button>` : ''}${c === 'Licencias' && fila && r.Persona && r.Estado !== 'Libre' ? `<button class="btn" data-act="licLiberar" data-f="${fila}">Desasignar</button>` : ''}${c === 'Prestamos' && fila && r.Estado !== 'Devuelto' ? `<button class="btn" data-act="devuelto" data-f="${fila}">${ic('check', 2.4)} Marcar devuelto</button>` : ''}<span style="flex:1"></span><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="guardarReg" data-c="${c}" data-f="${fila || ''}" data-tipo="${esc(tipo || '')}">Guardar</button></div>`);
 }
 async function guardarReg(c, fila, btn, extra) {
   const def = COLS[c]; const reg = { _fila: fila ? +fila : null };
   def.campos.forEach(([k], i) => { const el = $('#rg_' + i); if (el) reg[k] = el.value.trim(); });
   if (c === 'Altas' && !fila) { reg.Tipo = btn.dataset.tipo || reg.Tipo || 'Alta'; reg.Estado = 'En curso'; reg.Pasos = ''; }
   Object.assign(reg, extra || {});
-  const req = { Vencimientos: 'Nombre', Prestamos: 'Equipo', Altas: 'Persona', Proveedores: 'Nombre', Licencias: 'Producto' }[c];
+  if (c === 'Recordatorios') { const ant = fila ? (S.col.Recordatorios || []).find(x => String(x._fila) === String(fila)) || {} : {}; if (!fila) reg.Creado = hoyISO(); reg['Hecho el'] = reg.Estado === 'Hecho' ? (ant['Hecho el'] || hoyISO()) : ''; }
+  const req = { Recordatorios: 'Recordatorio', Vencimientos: 'Nombre', Prestamos: 'Equipo', Altas: 'Persona', Proveedores: 'Nombre', Licencias: 'Producto' }[c];
   if (!reg[req]) return toast('Completá el campo ' + req);
   btn.disabled = true;
   try {
@@ -3414,6 +3426,42 @@ function jiraCardInicio() {
     <div class="jbars">${esps.map(x => `<div class="jbar" data-act="jiraEspIr" data-v="${esc(x.clave)}"><span>${esc(x.nombre)}</span><div><i style="width:${Math.max(4, x.n / max * 100)}%"></i></div><b>${fmtN(x.n)}</b></div>`).join('') || '<div class="cap">No hay issues abiertos.</div>'}</div>
     ${L.length ? `<div class="list" style="margin-top:8px">${L.map(i => `<div class="row" data-jira="${esc(i.clave)}"><div class="av" style="background:#1868db;font-size:11px">${esc(i.clave.split('-')[0].slice(0, 3))}</div><div class="main"><div class="t">${esc(i.resumen)}</div><div class="s">${esc(i.clave)} · ${i.asignado ? esc(i.asignado) : '<span style="color:var(--warn)">Sin asignar</span>'}</div></div><div class="r">${chipJira(i)}<div style="margin-top:3px">${fmtRel(i.actualizado)}</div></div></div>`).join('')}</div>` : ''}`}</div>`;
 }
+
+/* ───────────── Vista: Recordatorios (propios; nunca se borran, los hechos quedan guardados) ───────────── */
+const recTodos = () => ((S.col && S.col.Recordatorios) || []).map(r => Object.assign({}, r, { dias: diasHasta(r.Fecha), hecho: r.Estado === 'Hecho' }));
+const recPend = () => recTodos().filter(r => !r.hecho);
+const chipRec = n => n == null ? '' : n < 0 ? `<span class="chip crit">Atrasado ${-n} d</span>` : n === 0 ? '<span class="chip crit">Hoy</span>' : n === 1 ? '<span class="chip pend">Mañana</span>' : n <= 7 ? `<span class="chip pend">En ${n} d</span>` : `<span class="chip">${fmtF(new Date(r0(n)))}</span>`;
+const r0 = n => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return d.toISOString(); };
+function vRecordatorios() {
+  if (!S.col) return colCarga('Recordatorios');
+  const R = S.rec = S.rec || { est: 'pend', q: '', nuevo: '', fecha: '' };
+  const T = recTodos(), q = normU(R.q);
+  const L = T.filter(r => (R.est === 'todos' || (R.est === 'hechos' ? r.hecho : !r.hecho)) && (!q || normU([r.Recordatorio, r.Detalle].join(' ')).includes(q)))
+    .sort((a, b) => R.est === 'hechos' ? String(b['Hecho el'] || '').localeCompare(String(a['Hecho el'] || '')) : (a.hecho - b.hecho) || ((a.dias == null) - (b.dias == null)) || ((a.dias || 0) - (b.dias || 0)) || String(b.Creado || '').localeCompare(String(a.Creado || '')));
+  const np = T.filter(r => !r.hecho).length, nh = T.length - np, hoy = T.filter(r => !r.hecho && r.dias != null && r.dias <= 0).length;
+  const fila = r => `<div class="row rec${r.hecho ? ' hecho' : ''}" data-reg="Recordatorios:${r._fila}"><button class="recck${r.hecho ? ' on' : ''}" data-act="recHecho" data-f="${r._fila}" title="${r.hecho ? 'Volver a pendiente' : 'Marcar como hecho'}">${r.hecho ? ic('check', 2.6) : ''}</button><div class="main"><div class="t">${esc(r.Recordatorio)}</div>${r.Detalle ? `<div class="s" style="white-space:pre-wrap">${esc(String(r.Detalle).slice(0, 240))}</div>` : ''}</div><div class="r">${r.hecho ? (r['Hecho el'] ? 'Hecho el ' + fmtF(r['Hecho el']) : 'Hecho') : chipRec(r.dias)}</div></div>`;
+  return head('Recordatorios', `${np} pendiente${np === 1 ? '' : 's'}${hoy ? ` · ${hoy} para hoy o atrasado${hoy === 1 ? '' : 's'}` : ''} · ${nh} hecho${nh === 1 ? '' : 's'} guardado${nh === 1 ? '' : 's'}`, `<button class="btn" data-act="nuevoReg" data-c="Recordatorios">${ic('plus', 2.2)} Con detalle</button>`) + `
+  <div class="card" style="padding:14px 16px;margin-bottom:16px"><div class="recadd">${ic('plus', 2.2)}<input id="rec_n" placeholder="Anotá un recordatorio y apretá Enter…" value="${esc(R.nuevo)}" autocomplete="off"><input type="date" id="rec_f" value="${esc(R.fecha)}" title="Fecha (opcional)"><button class="btn pri" data-act="recAgregar">Agregar</button></div></div>
+  <div class="toolbar">${seg('rec.est', [['pend', 'Pendientes'], ['hechos', 'Hechos'], ['todos', 'Todos']], R.est)}<div class="search">${ic('search')}<input id="recq" placeholder="Buscar en tus recordatorios…" value="${esc(R.q)}"></div></div>
+  <div class="card" style="padding:8px 14px"><div class="list">${L.map(fila).join('') || `<div class="empty"><b>${T.length ? (R.q ? 'Sin resultados' : R.est === 'hechos' ? 'Todavía no marcaste ninguno como hecho' : 'No tenés pendientes') : 'Todavía no hay recordatorios'}</b>${T.length ? '' : 'Anotá lo que no te querés olvidar. Si le ponés fecha, ese día aparece en Inicio y en el menú.'}</div>`}</div></div>
+  <div class="note" style="margin-top:16px">Los recordatorios no se borran nunca: cuando terminás uno marcalo como hecho y queda guardado en Hechos, con la fecha. Se guardan en la pestaña Recordatorios de tu planilla de datos.</div>`;
+}
+async function recAgregar() {
+  const R = S.rec || {}, n = $('#rec_n'), f = $('#rec_f'), txt = (n ? n.value : '').trim();
+  if (!txt) { if (n) n.focus(); return toast('Escribí el recordatorio'); }
+  const reg = { _fila: null, Recordatorio: txt.slice(0, 500), Fecha: f ? f.value : '', Estado: 'Pendiente', Creado: hoyISO(), 'Hecho el': '' };
+  R.nuevo = ''; R.fecha = ''; if (R.est === 'hechos') R.est = 'pend';
+  try { S.col.Recordatorios = await api('guardarRegistro', 'Recordatorios', reg); renderNav(); render(); const m = $('#rec_n'); if (m) m.focus(); toast('Recordatorio guardado'); }
+  catch (e) { R.nuevo = txt; render(); falla(e); }
+}
+async function recHecho(fila) {
+  const L = S.col.Recordatorios || [], r = L.find(x => String(x._fila) === String(fila)); if (!r) return;
+  const hecho = r.Estado !== 'Hecho', antes = { Estado: r.Estado, 'Hecho el': r['Hecho el'] };
+  Object.assign(r, { Estado: hecho ? 'Hecho' : 'Pendiente', 'Hecho el': hecho ? hoyISO() : '' }); renderNav(); renderSuave();
+  try { S.col.Recordatorios = await api('guardarRegistro', 'Recordatorios', { _fila: r._fila, Estado: r.Estado, 'Hecho el': r['Hecho el'] }); renderNav(); renderSuave(); toast(hecho ? 'Hecho. Queda guardado en Hechos' : 'Volvió a pendientes'); }
+  catch (e) { Object.assign(r, antes); renderNav(); renderSuave(); falla(e); }
+}
+document.addEventListener('keydown', e => { if (e.target.id === 'rec_n' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); recAgregar(); } });
 
 /* ───────────── Vista: Asistente (responde con tu guía, tus instructivos y tus tickets resueltos) ───────────── */
 const AS_TIPO = { guia: ['Guía de IT', 'book'], instructivo: ['Instructivo', 'book'], documento: ['Documento', 'clip'], ticket: ['Ticket resuelto', 'ticket'] };
@@ -3800,6 +3848,8 @@ document.addEventListener('click', async e => {
   if (a === 'guardarReg') return guardarReg(el.dataset.c, el.dataset.f, el);
   if (a === 'devuelto') return guardarReg('Prestamos', el.dataset.f, el, { 'Estado': 'Devuelto', 'Devuelto el': new Date().toISOString().slice(0, 10) });
   if (a === 'paso') return togglePaso(el.dataset.f, el.dataset.p);
+  if (a === 'recAgregar') return recAgregar();
+  if (a === 'recHecho') { e.stopPropagation(); return recHecho(el.dataset.f); }
   if (a === 'asPreguntar') { const t = $('#asq'); return asPreguntar(t ? t.value : ''); }
   if (a === 'asEj') return asPreguntar(el.dataset.q);
   if (a === 'asActualizar') return asActualizar();
@@ -3867,14 +3917,16 @@ document.addEventListener('input', e => {
   if (e.target.id === 'rp_mail') { S.msg.rpMail = e.target.value; const c = e.target.closest('.composer'); if (c) c.classList.toggle('lleno', !!e.target.value); }
   if (e.target.id === 'rp_slack') S.msg.rpSlack = e.target.value;
   if (e.target.id === 'asq') S.as.q = e.target.value;
+  if (S.rec && e.target.id === 'rec_n') S.rec.nuevo = e.target.value;
+  if (S.rec && e.target.id === 'rec_f') S.rec.fecha = e.target.value;
   if (e.target.id === 'slackq') { S.msg.sq = e.target.value; if (S.msg.sRes && S.msg.sResQ !== e.target.value.trim()) S.msg.sRes = null; renderSuave(); }
   if (e.target.id === 'rp_cc') S.msg.rp.cc = e.target.value;
   if (e.target.id === 'rp_para') S.msg.rp.para = e.target.value;
   if (S.jf) { if (e.target.id === 'jf_res') S.jf.resumen = e.target.value; if (e.target.id === 'jf_desc') S.jf.desc = e.target.value; if (e.target.id === 'jf_sol') S.jf.sol = e.target.value; if (e.target.dataset.jcampo) S.jf.extra[e.target.dataset.jcampo] = e.target.value; }
   if (e.target.id === 'rp_cco') S.msg.rp.cco = e.target.value;
-  const id = e.target.id; if (!['tkq', 'invq', 'perq', 'stockq', 'licq', 'instrq'].includes(id)) return;
+  const id = e.target.id; if (!['tkq', 'invq', 'perq', 'stockq', 'licq', 'instrq', 'recq'].includes(id)) return;
   clearTimeout(tq); tq = setTimeout(() => {
-    if (id === 'tkq') { S.tk.q = e.target.value; S.tk.lim = 150; } if (id === 'invq') S.invQ = e.target.value; if (id === 'perq') S.perQ = e.target.value; if (id === 'stockq') S.stockQ = e.target.value; if (id === 'licq') S.licQ = e.target.value; if (id === 'instrq') S.instrQ = e.target.value;
+    if (id === 'tkq') { S.tk.q = e.target.value; S.tk.lim = 150; } if (id === 'invq') S.invQ = e.target.value; if (id === 'perq') S.perQ = e.target.value; if (id === 'stockq') S.stockQ = e.target.value; if (id === 'licq') S.licQ = e.target.value; if (id === 'instrq') S.instrQ = e.target.value; if (id === 'recq' && S.rec) S.rec.q = e.target.value;
     const pos = e.target.selectionStart; render(); const n = $('#' + id); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
   }, 180);
 });

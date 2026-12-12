@@ -471,6 +471,8 @@ var COLECCIONES = {
   Licencias: { prefijo: 'LIC', columnas: ['ID', 'Producto', 'Plan', 'Persona', 'Email', 'Empresa', 'Desde', 'Estado', 'Notas', 'Última actualización'] },
   Instructivos: { prefijo: 'INS', columnas: ['ID', 'Título', 'Problema', 'Solución', 'Etiquetas', 'Ticket', 'Documento', 'Fecha', 'Última actualización'] },
   Proveedores: { prefijo: 'PV', columnas: ['ID', 'Nombre', 'Servicio', 'Contacto', 'Teléfono', 'Email', 'Web o portal', 'Horario de soporte', 'Contrato hasta', 'Notas', 'Última actualización'] },
+  // Recordatorios propios: nunca se borran (los hechos quedan guardados con su fecha).
+  Recordatorios: { prefijo: 'REC', columnas: ['ID', 'Recordatorio', 'Detalle', 'Fecha', 'Estado', 'Creado', 'Hecho el', 'Última actualización'] },
 };
 
 function leerColeccion_(nombre) {
@@ -610,6 +612,7 @@ function borrarFila_(sh, fila, col, esperado, entidad) {
 function borrarRegistro(nombre, fila, id) {
   guard_();
   var def = COLECCIONES[nombre]; if (!def) throw new Error('Colección desconocida.');
+  if (nombre === 'Recordatorios') throw new Error('Los recordatorios no se borran: marcalo como hecho y queda guardado.');
   var lock = LockService.getScriptLock(); lock.waitLock(15000);
   try { borrarFila_(hoja_(datosSS_(), nombre, def.columnas), fila, /^ID$/, id, nombre); return leerColeccion_(nombre); }
   finally { lock.releaseLock(); }
