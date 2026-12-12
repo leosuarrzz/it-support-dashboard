@@ -2830,6 +2830,57 @@ var RAG_ESQUEMA = {
   properties: { respuesta: { type: 'string' }, fuentes: { type: 'array', items: { type: 'integer' } }, encontrado: { type: 'boolean' } },
 };
 
+/* ───────────── Pedidos de tickets: lo acordado después por mail manda sobre el ticket ───────────── */
+var PEDIDO_SISTEMA = 'Trabajás para el área de IT de una empresa. Te paso el texto de un ticket con un pedido (hardware o licencias) y los mails que se mandaron o llegaron después sobre ese tema, del más viejo al más nuevo. Decidí qué se va a recibir o asignar al final: el producto o modelo exacto y la cantidad. Lo último que se acordó en los mails (cotización aceptada, confirmación del proveedor, factura, cambio de modelo) manda por sobre el ticket. Si los mails no hablan de este pedido o no cambian nada, devolvé cambio=false con lo del ticket y mail=0. Nunca inventes un modelo, producto o cantidad que no aparezca en el texto. nombre: tipo + marca + modelo, corto (por ejemplo "Laptop Lenovo ThinkPad E14 Gen 6" o "Adobe Acrobat Pro"). plan: el plan o edición de la licencia si se menciona, si no vacío. cantidad: 0 si no se sabe. mail: el número del mail de donde sacaste el dato final, o 0. motivo: una frase corta en español rioplatense que diga qué cambió.';
+var PEDIDO_ESQUEMA = { type: 'object', properties: { nombre: { type: 'string' }, cantidad: { type: 'integer' }, plan: { type: 'string' }, cambio: { type: 'boolean' }, mail: { type: 'integer' }, motivo: { type: 'string' } }, required: ['nombre', 'cantidad', 'plan', 'cambio', 'mail', 'motivo'], additionalProperties: false };
+
+/** Saca de un mail las partes citadas de mensajes anteriores, para no leer lo mismo dos veces. */
+function sinCitas_(t) {
+  t = String(t || '');
+  var m = t.search(/^\s*(El .{5,160}escribi[oó]:|On .{5,160}wrote:|-{2,}\s*(Original Message|Mensaje original)|De:\s.+\n\s*(Enviado|Fecha|Date|Sent):)/im);
+  if (m > 0) t = t.slice(0, m);
+  return t.split('\n').filter(function (l) { return !/^\s*>/.test(l); }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/**
+ * Busca los mails posteriores a un ticket de pedido (cotizaciones, confirmaciones) y, con la IA de Ajustes,
+ * decide el modelo y la cantidad que se acordaron al final. Solo lee: no marca nada como leído.
+ */
+function pedidoSegunMails(o) {
+  guard_();
+  o = o || {};
+  var pal = (o.palabras || []).map(function (w) { return String(w).trim(); })
+    .filter(function (w) { return /^[a-z0-9áéíóúñü.+\- ]{2,30}$/i.test(w); }).slice(0, 8);
+  if (!pal.length) return { mails: 0 };
+  var f = new Date(o.fecha); if (isNaN(f.getTime())) f = new Date(Date.now() - 30 * 864e5);
+  var desde = new Date(f.getTime() - 864e5);
+  var q = 'after:' + Math.floor(desde.getTime() / 1000) + ' (' + pal.map(function (w) { return /\s/.test(w) ? '"' + w.replace(/"/g, '') + '"' : w; }).join(' OR ') + ') -in:chats -in:spam -in:trash';
+  var msgs = [];
+  GmailApp.search(q, 0, 8).forEach(function (h) {
+    h.getMessages().forEach(function (m) {
+      if (m.isDraft() || m.isInTrash() || m.getDate() < desde) return;
+      var cu = sinCitas_(m.getPlainBody()).slice(0, 1500);
+      if (cu) msgs.push({ hilo: h.getId(), fecha: m.getDate(), de: String(m.getFrom()).replace(/\s*<[^>]*>\s*$/, '').replace(/"/g, '') || 'Sin remitente', asunto: m.getSubject(), cuerpo: enmascarar_(cu) });
+    });
+  });
+  msgs.sort(function (a, b) { return a.fecha - b.fecha; });
+  msgs = msgs.slice(-10);
+  if (!msgs.length) return { mails: 0 };
+  var info = msgs.map(function (m) { return { hilo: m.hilo, fecha: m.fecha.toISOString(), de: m.de, asunto: m.asunto }; });
+  if (!iaProveedor_(props_().getProperty('IA_KEY'))) return { mails: msgs.length, sinIA: true, lista: info.slice(-5).reverse() };
+  var tz = Session.getScriptTimeZone() || 'America/Montevideo';
+  var texto = 'TICKET (' + String(o.tipo || 'pedido').slice(0, 20) + '): ' + enmascarar_(String(o.texto || '').slice(0, 800)) +
+    '\nLo que se entendió del ticket: ' + String(o.pedido || '').slice(0, 150) + (o.cantidad ? ' × ' + o.cantidad : '') + '\n\nMAILS:\n' +
+    msgs.map(function (m, i) { return '[' + (i + 1) + '] ' + Utilities.formatDate(m.fecha, tz, 'dd/MM/yyyy HH:mm') + ' · ' + m.de + ' · ' + m.asunto + '\n' + m.cuerpo; }).join('\n\n');
+  var r = iaJson_(PEDIDO_SISTEMA, PEDIDO_ESQUEMA, texto.slice(0, 16000)) || {};
+  var k = Math.round(+r.mail || 0), fuente = k >= 1 && k <= info.length ? info[k - 1] : null, nombre = String(r.nombre || '').trim().slice(0, 120);
+  return {
+    mails: msgs.length, cambio: !!r.cambio && !!fuente && !!nombre, nombre: nombre,
+    cantidad: Math.max(0, Math.min(500, Math.round(+r.cantidad || 0))), plan: String(r.plan || '').trim().slice(0, 80),
+    motivo: String(r.motivo || '').trim().slice(0, 300), fuente: fuente,
+  };
+}
+
 /** Llamada genérica a la IA configurada que devuelve JSON con el esquema dado. */
 function iaJson_(sistema, esquema, texto) {
   var key = props_().getProperty('IA_KEY'), prov = iaProveedor_(key);
