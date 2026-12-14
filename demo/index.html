@@ -3,7 +3,7 @@
 <head>
 <base target="_blank">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Soporte IT · ACME</title>
 <style>
 :root{
@@ -616,6 +616,85 @@ a.row{color:inherit;text-decoration:none}
 @media (max-width:600px){.evfechas{grid-template-columns:1fr}}
 .row .evdot{margin:0 4px 0 2px}
 @media (max-width:820px){.cald{min-height:64px;padding:4px}.evp{font-size:10.5px;padding:1px 4px}.evp span{display:none}}
+
+/* ───────────── Accesos ───────────── */
+.acchd{margin:18px 4px 8px;font-size:13px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.05em}
+.accgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.card.acct{display:flex;align-items:center;gap:6px;padding:12px 10px 12px 14px}
+.acclink{flex:1;min-width:0;display:flex;align-items:center;gap:12px;color:var(--text);text-decoration:none}
+.acclink>svg{width:15px;height:15px;color:var(--text3);flex:none}
+.accic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:18px;flex:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 2px 8px rgba(0,0,0,.12)}
+.accic svg{width:22px;height:22px}
+.accmain{min-width:0;display:flex;flex-direction:column}.accmain b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.accmain>span{font-size:12.5px;color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn.ico{padding:6px 8px}
+/* ───────────── Menú "Más" y extras del celular ───────────── */
+.volverm{display:none}
+.masbus{width:100%;justify-content:center;margin-bottom:6px}
+.mashd{font-size:11.5px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;margin:14px 2px 8px}
+.masgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mastile{position:relative;border:0;background:var(--fill);border-radius:16px;padding:12px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:7px;font:inherit;font-size:11.5px;color:var(--text);cursor:pointer;line-height:1.15;text-align:center}
+.mastile.on{outline:2px solid var(--accent)}
+.mastile .nt{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;background:linear-gradient(160deg,var(--c1),var(--c2));box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 3px 10px rgba(0,0,0,.12)}.mastile .nt svg{width:21px;height:21px;color:#fff}
+.mbi{position:relative;display:inline-flex}
+.mbb{position:absolute;top:-4px;right:-9px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#ff3b30;color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center;font-style:normal}
+.mbb.dot{min-width:9px;width:9px;height:9px;padding:0;top:-1px;right:-3px}
+.mastile .mbb{top:6px;right:10px}
+@media (max-width:820px){
+  html,body{overflow-x:hidden}
+  body{-webkit-tap-highlight-color:transparent}
+  main{padding:calc(14px + env(safe-area-inset-top)) 14px calc(112px + env(safe-area-inset-bottom));min-width:0;overflow-x:clip}
+  .view>*,.grid>*,.card,.split>*,.colst{min-width:0}
+  .head{gap:12px;margin-bottom:16px}
+  .head>div:first-child{min-width:0;flex:1 1 100%}
+  .head h1{font-size:30px}
+  .head .sub{font-size:14px;overflow-wrap:anywhere}
+  .head .act{margin-left:0;width:calc(100% + 28px);margin-right:-14px;margin-left:-14px;padding:2px 14px 6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .head .act::-webkit-scrollbar,.seg::-webkit-scrollbar{display:none}
+  .head .act>*{flex:none}
+  .t,.s,.cap,h3,.lab,.foot,.note,.empty,.empty b{overflow-wrap:anywhere}
+  .toolbar{gap:8px}
+  .search,.toolbar .search{width:100%;min-width:0;flex:1 1 100%}
+  .toolbar>select.sel{flex:1 1 40%;max-width:none}
+  .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}
+  input,select,textarea{font-size:16px!important}
+  .btn{min-height:40px}.btn.sm{min-height:34px}
+  .row{flex-wrap:wrap;padding:12px 6px}
+  .row>.r:has(.btn){flex:1 1 100%;justify-content:flex-end;flex-wrap:wrap}
+  .card{border-radius:22px}
+  /* Tablas como tarjetas */
+  .scroll:has(>table.tbm){max-height:none!important;overflow:visible}
+  table.tbm,table.tbm tbody{display:block;width:100%}
+  table.tbm thead{display:none}
+  table.tbm tr{display:flex;flex-wrap:wrap;gap:6px 16px;padding:13px 6px;border-bottom:1px solid var(--sep);align-items:flex-end;border-radius:12px}
+  table.tbm tr:last-child{border-bottom:0}
+  table.tbm td{display:block;padding:0!important;border:0!important;text-align:left!important;font-size:13px;color:var(--text2);max-width:100%;white-space:normal!important;background:none!important}
+  table.tbm td.mp{flex:1 1 100%;order:-1;font-size:15px;font-weight:600;color:var(--text);line-height:1.3}
+  table.tbm td[data-l]:not(.mp)::before{content:attr(data-l);display:block;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--text3);margin-bottom:2px}
+  table.tbm td:empty{display:none}
+  table.tbm td.acc{margin-left:auto}
+  /* Paneles: suben desde abajo, a lo ancho */
+  .veil{align-items:flex-end;padding:0}
+  .sheet,.sheet.ancho{width:100%;max-width:100%;max-height:92vh;border-radius:26px 26px 0 0!important;border-bottom:0}
+  .sheet .sh{position:sticky;top:0;z-index:3;padding:20px 18px 8px;background:var(--glass-strong,var(--card));backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+  .sheet .sh::before{content:'';position:absolute;top:7px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--text3);opacity:.35}
+  .sheet .sb{padding:8px 18px 16px}
+  .sheet .sf{position:sticky;bottom:0;z-index:3;flex-wrap:wrap;padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:var(--glass-strong,var(--card));backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+  .sheet .sf>div{width:100%;margin-bottom:4px}
+  .f2{grid-template-columns:1fr}
+  /* Barra de abajo */
+  .mobilebar{bottom:calc(10px + env(safe-area-inset-bottom))!important;padding:7px 4px!important}
+  .mobilebar button{flex:1;min-width:0;font-size:10.5px;font-weight:500;padding:2px 0;gap:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:transform .2s}
+  .mobilebar button:active{transform:scale(.9)}
+  /* Mensajes: lista o conversación, no las dos */
+  .split{min-height:0}
+  .split.abierta>.pane:first-child{display:none}
+  .split.abierta>.pane.conv{min-height:calc(100vh - 230px)}
+  .volverm{display:inline-flex;margin:0 0 10px}
+  .accgrid{grid-template-columns:1fr}
+  .toast{bottom:calc(96px + env(safe-area-inset-bottom));max-width:calc(100% - 40px);text-align:center}
+  .masgrid{grid-template-columns:repeat(4,1fr)}
+}
+@media (max-width:380px){.masgrid{grid-template-columns:repeat(3,1fr)}.head h1{font-size:27px}}
 </style>
 </head>
 <body>
@@ -740,6 +819,7 @@ window.__avisos = { configurado: true, url: '#', puedePublicar: true, visto: 0, 
       { _fila: 3, ID: 'REC-0002', Recordatorio: 'Revisar backups del viernes', Detalle: '', Fecha: iso(3), Estado: 'Pendiente', Creado: iso(-2), 'Hecho el': '' },
       { _fila: 4, ID: 'REC-0003', Recordatorio: 'Cambiar tóner de la impresora del 2do piso', Detalle: '', Fecha: '', Estado: 'Hecho', Creado: iso(-20), 'Hecho el': iso(-5) },
     ],
+    Accesos: [],
     Proveedores: [
       { _fila: 2, ID: 'PV-0001', Nombre: 'Servicio técnico externo', Servicio: 'Soporte de PCs y redes', Contacto: 'Mesa de ayuda', 'Teléfono': '2900 0000', Email: 'soporte@proveedor-demo.com', 'Web o portal': '', 'Horario de soporte': 'L a V, 9 a 18 h', 'Contrato hasta': iso(70), Notas: '' },
       { _fila: 3, ID: 'PV-0002', Nombre: 'Proveedor de internet', Servicio: 'Fibra y enlace de respaldo', Contacto: 'Ejecutivo de cuenta', 'Teléfono': '0800 0000', Email: '', 'Web o portal': '', 'Horario de soporte': '24/7', 'Contrato hasta': '', Notas: '' },
@@ -906,6 +986,8 @@ const I = {
   unread:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/><circle cx="19" cy="5" r="3" fill="currentColor"/>',
   pen:'<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="m14.5 7.5 3 3"/>',
   mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  more:'<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>',
+  link:'<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
   wifi:'<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.2" r=".9" fill="currentColor"/>',
   help:'<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4"/><circle cx="12" cy="16.9" r=".7" fill="currentColor"/>',
   phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
@@ -992,11 +1074,11 @@ function prep() {
 const pendientes = () => S.T.filter(t => t.pend).sort((a, b) => (b.dias || 0) - (a.dias || 0));
 
 /* ───────────── Navegación ───────────── */
-const COLV = { inicio: ['#5ac8fa', '#007aff'], avisos: ['#ffb35c', '#ff6a3d'], calendario: ['#ff7b9c', '#e8335a'], recordatorios: ['#ffd36e', '#f5a100'], tickets: ['#ffb340', '#ff7a00'], mensajes: ['#5fe07c', '#21a83f'], stats: ['#c58bff', '#8e4dff'], inventario: ['#5ee0d2', '#00a8a0'], prestamos: ['#8e9bff', '#5856d6'], vencimientos: ['#ff8a80', '#ff3b30'], licencias: ['#ffd60a', '#ff9f0a'], instructivos: ['#9be15d', '#30a14e'], asistente: ['#a5b4ff', '#6e56f8'], jsm: ['#6aa8ff', '#1868db'], altas: ['#ff8ec7', '#ff2d78'], proveedores: ['#e0b77a', '#a2723c'], personas: ['#7fd8ff', '#0a9bd6'], ajustes: ['#b8b8c2', '#7c7c88'], tema: ['#6e6e8c', '#2f2f45'] };
+const COLV = { inicio: ['#5ac8fa', '#007aff'], avisos: ['#ffb35c', '#ff6a3d'], calendario: ['#ff7b9c', '#e8335a'], recordatorios: ['#ffd36e', '#f5a100'], tickets: ['#ffb340', '#ff7a00'], mensajes: ['#5fe07c', '#21a83f'], stats: ['#c58bff', '#8e4dff'], inventario: ['#5ee0d2', '#00a8a0'], prestamos: ['#8e9bff', '#5856d6'], vencimientos: ['#ff8a80', '#ff3b30'], licencias: ['#ffd60a', '#ff9f0a'], instructivos: ['#9be15d', '#30a14e'], asistente: ['#a5b4ff', '#6e56f8'], jsm: ['#6aa8ff', '#1868db'], altas: ['#ff8ec7', '#ff2d78'], proveedores: ['#e0b77a', '#a2723c'], personas: ['#7fd8ff', '#0a9bd6'], ajustes: ['#b8b8c2', '#7c7c88'], accesos: ['#7cc4ff', '#2f6bff'], tema: ['#6e6e8c', '#2f2f45'] };
 const ntile = (k, i) => `<span class="nt" style="--c1:${COLV[k][0]};--c2:${COLV[k][1]}">${ic(i, 2)}</span>`;
 const tic = (k, i) => `<span class="ti" style="--c1:${COLV[k][0]};--c2:${COLV[k][1]}">${ic(i, 2.2)}</span>`;
 const VISTAS = [
-  ['inicio', 'Inicio', 'home', 'Soporte'], ['avisos', 'Avisos', 'bell'], ['calendario', 'Calendario', 'cal'], ['recordatorios', 'Recordatorios', 'clock'], ['tickets', 'Tickets', 'ticket'], ['jsm', 'Ticket Jira', 'plus'], ['mensajes', 'Mensajes', 'chat'], ['stats', 'Estadísticas', 'chart'], ['instructivos', 'Instructivos', 'book'], ['asistente', 'Asistente', 'spark'],
+  ['inicio', 'Inicio', 'home', 'Soporte'], ['avisos', 'Avisos', 'bell'], ['calendario', 'Calendario', 'cal'], ['recordatorios', 'Recordatorios', 'clock'], ['tickets', 'Tickets', 'ticket'], ['jsm', 'Ticket Jira', 'plus'], ['mensajes', 'Mensajes', 'chat'], ['stats', 'Estadísticas', 'chart'], ['instructivos', 'Instructivos', 'book'], ['asistente', 'Asistente', 'spark'], ['accesos', 'Accesos', 'link'],
   ['inventario', 'Inventario', 'box', 'Activos'], ['prestamos', 'Préstamos', 'swap'], ['vencimientos', 'Vencimientos', 'cal'], ['licencias', 'Licencias', 'key'],
   ['altas', 'Altas y bajas', 'person', 'Gestión'], ['proveedores', 'Proveedores', 'truck'], ['personas', 'Personas', 'people'], ['ajustes', 'Ajustes', 'gear'],
 ];
@@ -1006,7 +1088,7 @@ function renderNav() {
   const al = alertas();
   const nn = notifNuevas();
   const antB = {}; $('#side').querySelectorAll('.nav[data-go]').forEach(b => { const x = b.querySelector('.badge'); antB[b.dataset.go] = x ? x.textContent : ''; });
-  const badge = { inicio: nn.total || '', avisos: nn.avisos || '', tickets: np, mensajes: nm || '', vencimientos: al.venc || '', prestamos: al.prest || '', altas: al.altas || '', recordatorios: al.rec || '', licencias: (S.col && ticketsLicencia().length) || '' };
+  const badge = S.badges = { inicio: nn.total || '', avisos: nn.avisos || '', tickets: np, mensajes: nm || '', vencimientos: al.venc || '', prestamos: al.prest || '', altas: al.altas || '', recordatorios: al.rec || '', licencias: (S.col && ticketsLicencia().length) || '' };
   $('#side').innerHTML = `
     <div class="brand"><div class="logo">A</div><div><b>Soporte IT</b><span>ACME · ACME SUR</span></div></div>
     <button class="buscarbtn" data-act="buscar" title="Buscar en toda la app">${ic('search', 2)}<span>Buscar</span><kbd>Ctrl K</kbd></button>
@@ -1017,7 +1099,10 @@ function renderNav() {
   if (renderNav.hecho) $('#side').querySelectorAll('.nav[data-go]').forEach(b => { const x = b.querySelector('.badge'); if (x && x.textContent !== antB[b.dataset.go]) x.classList.add('pop'); });
   renderNav.hecho = true; navPill();
   if (renderNav.ult !== S.view) { if (renderNav.ult) { const n = $('#side .nav.on .nt'); if (n) n.classList.add('pop'); } renderNav.ult = S.view; }
-  $('#mbar').innerHTML = vistasNav().filter(v => ['inicio', 'tickets', 'mensajes', 'stats', 'inventario'].includes(v[0])).map(([k, n, i]) => `<button class="${S.view === k ? 'on' : ''}" data-go="${k}">${ic(i)}${n}</button>`).join('');
+  const fijas = ['inicio', 'tickets', 'mensajes', 'inventario'], enMas = !fijas.includes(S.view);
+  const otras = Object.keys(badge).filter(k => !fijas.includes(k) && badge[k]).length;
+  $('#mbar').innerHTML = fijas.map(k => VISTAS.find(v => v[0] === k)).filter(Boolean).map(([k, n, i]) => `<button class="${S.view === k ? 'on' : ''}" data-go="${k}"><span class="mbi">${ic(i)}${badge[k] ? `<b class="mbb">${badge[k] > 99 ? '99+' : badge[k]}</b>` : ''}</span>${n}</button>`).join('')
+    + `<button class="${enMas ? 'on' : ''}" data-act="masMenu"><span class="mbi">${ic('more')}${otras ? '<b class="mbb dot"></b>' : ''}</span>${enMas ? esc((VISTAS.find(v => v[0] === S.view) || [, 'Más'])[1]) : 'Más'}</button>`;
 }
 /* La pastilla del menú se desliza desde la sección anterior hasta la nueva. */
 function navPill() {
@@ -1034,7 +1119,7 @@ function navPill() {
 function go(v) { const igual = S.view === v; if (!igual) contarNums.ya = {}; S.view = v; renderNav(); render(!igual); window.scrollTo({ top: 0, behavior: igual ? 'smooth' : 'auto' }); if (v === 'mensajes' && S.msg.gmail && Date.now() - (S.msg.gmailT || 0) > 60000) refrescoMail(); }
 function render(anim) {
   const m = $('#main');
-  const f = { inicio: vInicio, avisos: vAvisos, calendario: vCalendario, recordatorios: vRecordatorios, tickets: vTickets, mensajes: vMensajes, stats: vStats, inventario: vInventario, prestamos: vPrestamos, vencimientos: vVencimientos, licencias: vLicencias, instructivos: vInstructivos, asistente: vAsistente, jsm: vJsm, altas: vAltas, proveedores: vProveedores, personas: vPersonas, ajustes: vAjustes }[S.view];
+  const f = { inicio: vInicio, avisos: vAvisos, calendario: vCalendario, recordatorios: vRecordatorios, accesos: vAccesos, tickets: vTickets, mensajes: vMensajes, stats: vStats, inventario: vInventario, prestamos: vPrestamos, vencimientos: vVencimientos, licencias: vLicencias, instructivos: vInstructivos, asistente: vAsistente, jsm: vJsm, altas: vAltas, proveedores: vProveedores, personas: vPersonas, ajustes: vAjustes }[S.view];
   /* La lista de la izquierda (mails o chats) no vuelve al principio cuando abrís algo: se guarda dónde estaba. */
   const lp = m.querySelector('.split>.pane'), cl = [S.view, S.msg.tab, S.msg.gfiltro, S.msg.gq].join('|'), lt = lp && render.cl === cl ? lp.scrollTop : 0;
   const cb = render.cambio || ''; render.cambio = '';
@@ -1908,10 +1993,10 @@ function vMensajes() {
   if (m.tab === 'gmail') {
     if (!m.gmail) after(() => cargarGmail());
     const L = m.gmail ? m.gmail.hilos : null;
-    body = `<div class="split"><div class="card pane" style="padding:14px 12px"><div class="mtools"><div class="search">${ic('search')}<input id="gmailq" placeholder="Buscar en Gmail (Enter)" value="${esc(m.gq)}">${m.gq ? `<button class="btn ghost sm" data-act="gmailLimpiar" title="Limpiar búsqueda">${ic('close', 2.2)}</button>` : ''}</div>
+    body = `<div class="split${m.hilo ? ' abierta' : ''}"><div class="card pane" style="padding:14px 12px"><div class="mtools"><div class="search">${ic('search')}<input id="gmailq" placeholder="Buscar en Gmail (Enter)" value="${esc(m.gq)}">${m.gq ? `<button class="btn ghost sm" data-act="gmailLimpiar" title="Limpiar búsqueda">${ic('close', 2.2)}</button>` : ''}</div>
         ${m.gq ? `<div class="cap" style="margin:6px 2px 0">Resultados de "${esc(m.gq)}"</div>` : `<select class="sel" id="gfiltro">${[['inbox', 'Bandeja de entrada'], ['noleidos', 'No leídos del mes'], ['destacados', 'Destacados'], ['soporte', 'Soporte'], ['enviados', 'Enviados'], ['borradores', 'Borradores'], ['todos', 'Todos']].map(([v, n]) => `<option value="${v}"${m.gfiltro === v ? ' selected' : ''}>${n}</option>`).join('')}</select>`}</div>
       <div class="list">${L ? (L.map(h => `<div class="row" data-mail="${esc(h.id)}" style="${m.hiloId === h.id ? 'background:var(--accent-soft)' : ''}">${h.noLeido ? '<span class="dot"></span>' : '<span style="width:8px"></span>'}<div class="main"><div style="display:flex;gap:8px"><div class="t" style="flex:1;${h.noLeido ? 'font-weight:600' : ''}">${esc(h.de)}</div>${h.destacado ? `<span class="estrella on">${ic('star', 1.6)}</span>` : ''}<div class="r">${fmtRel(h.fecha)}</div></div><div class="t" style="font-size:13px">${S.msg.borr && S.msg.borr[h.id] ? '<span class="borrtag">Borrador</span> ' : ''}${esc(h.asunto)}${h.mensajes > 1 ? ` <span style="color:var(--text3)">(${h.mensajes})</span>` : ''}</div><div class="s">${esc(h.extracto)}</div></div></div>`).join('') + (m.gmail.mas && L.length ? `<button class="btn sm masmails" data-act="mailMas"${m.gmasCargando ? ' disabled' : ''}>${m.gmasCargando ? 'Cargando…' : 'Cargar más mails'}</button>` : '') || `<div class="empty">${m.gmail.error ? esc(m.gmail.error) : 'Sin mails con este filtro.'}</div>`) : '<div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>'}</div></div>
-      <div class="card pane${m.hilo ? ' conv' : ''}">${m.hilo ? hiloHtml() : `<div class="empty" style="padding-top:120px"><b>Elegí un mail</b>Desde acá podés leerlo, responderlo, reenviarlo o convertirlo en ticket.<br><br><button class="btn pri" data-act="redactar">${ic('pen')} Redactar mail nuevo</button></div>`}</div></div>`;
+      <div class="card pane${m.hilo ? ' conv' : ''}">${m.hilo ? '<button class="btn sm volverm" data-act="msgVolver">' + ic('chevL', 2.2) + ' Mails</button>' + hiloHtml() : `<div class="empty" style="padding-top:120px"><b>Elegí un mail</b>Desde acá podés leerlo, responderlo, reenviarlo o convertirlo en ticket.<br><br><button class="btn pri" data-act="redactar">${ic('pen')} Redactar mail nuevo</button></div>`}</div></div>`;
   } else if (m.tab === 'slack') {
     if (!S.boot.integraciones.slack) body = `<div class="card"><div class="empty"><b>Conectá Slack</b>Necesitás crear una app de Slack y pegar su token en Ajustes. La guía está en el README.<br><br><button class="btn pri" data-go="ajustes">Ir a Ajustes</button></div></div>`;
     else {
@@ -1923,8 +2008,8 @@ function vMensajes() {
       const buscador = `<div class="mtools" style="margin:0 4px 6px"><div class="search">${ic('search')}<input id="slackq" placeholder="Buscar chats o mensajes (Enter)" value="${esc(sq)}" autocomplete="off">${sq ? `<button class="btn ghost sm" data-act="slackqLimpiar" title="Limpiar búsqueda">${ic('close', 2.2)}</button>` : ''}</div></div>`;
       const resBusq = !m.sRes ? '' : m.sRes === 'cargando' ? '<div class="skel"></div><div class="skel"></div>' : m.sRes.error ? `<div class="empty">${esc(m.sRes.error)}</div>` : `<div style="font-size:12px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;margin:10px 6px 4px">Mensajes con "${esc(m.sResQ)}"</div>` + (m.sRes.length ? m.sRes.map((x, i) => `<div class="row" data-act="slackIrRes" data-i="${i}"><div class="av" style="background:${x.dm ? AVC[(x.canalNombre || '').length % AVC.length] : '#4a154b'}">${x.dm ? esc((x.canalNombre[0] || '?').toUpperCase()) : '#'}</div><div class="main"><div style="display:flex;gap:8px"><div class="t" style="flex:1">${esc(x.canalNombre)}</div><div class="r">${fmtRel(new Date(x.ts * 1000).toISOString())}</div></div><div class="s">${esc(x.autor ? x.autor + ': ' : '')}${resaltar(x.texto, m.sResQ)}</div></div></div>`).join('') : '<div class="empty">No encontré mensajes con eso.</div>');
       const sinChats = sq && L && !gruposF.some(g => g[1].length) && !m.sRes ? `<div class="empty">Ningún chat se llama así.<br>Apretá Enter para buscar "${esc(sq)}" dentro de los mensajes.</div>` : '';
-      body = `<div class="split"><div class="card pane" style="padding:14px 12px"><div style="margin:0 4px 6px"><button class="btn sm" style="width:100%;justify-content:center" data-act="slackNuevoDM">${ic('pen')} Mensaje nuevo a alguien</button></div>${buscador}${resBusq}${sinChats}${L ? gruposF.filter(g => g[1].length).map(([n, cs]) => `<div style="font-size:12px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;margin:10px 6px 4px">${n}</div>` + cs.map(c => `<div class="row" data-canal="${esc(c.id)}" style="${m.canal === c.id ? 'background:var(--accent-soft)' : ''}"><div class="av" style="background:${c.tipo === 'dm' ? AVC[c.nombre.length % AVC.length] : '#4a154b'}">${c.tipo === 'dm' ? esc((c.nombre[0] || '?').toUpperCase()) : c.tipo === 'grupo' ? '👥' : '#'}</div><div class="main"><div style="display:flex;gap:8px"><div class="t" style="flex:1">${esc(c.nombre)}</div><div class="r">${fmtRel(new Date(c.ultimo.ts * 1000).toISOString())}</div></div><div class="s">${esc(c.ultimo.autor ? c.ultimo.autor + ': ' : '')}${esc(c.ultimo.texto)}</div></div></div>`).join('')).join('') + (m.slack.error ? `<div class="empty">${esc(m.slack.error)}</div>` : '') : '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'}</div>
-        <div class="card pane${m.canal ? ' conv' : ''}">${m.canal ? canalHtml() : `<div class="empty" style="padding-top:120px"><b>Elegí una conversación</b>Podés responder en el canal o en un hilo, o convertir un mensaje en ticket.</div>`}</div></div>`;
+      body = `<div class="split${m.canal ? ' abierta' : ''}"><div class="card pane" style="padding:14px 12px"><div style="margin:0 4px 6px"><button class="btn sm" style="width:100%;justify-content:center" data-act="slackNuevoDM">${ic('pen')} Mensaje nuevo a alguien</button></div>${buscador}${resBusq}${sinChats}${L ? gruposF.filter(g => g[1].length).map(([n, cs]) => `<div style="font-size:12px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;margin:10px 6px 4px">${n}</div>` + cs.map(c => `<div class="row" data-canal="${esc(c.id)}" style="${m.canal === c.id ? 'background:var(--accent-soft)' : ''}"><div class="av" style="background:${c.tipo === 'dm' ? AVC[c.nombre.length % AVC.length] : '#4a154b'}">${c.tipo === 'dm' ? esc((c.nombre[0] || '?').toUpperCase()) : c.tipo === 'grupo' ? '👥' : '#'}</div><div class="main"><div style="display:flex;gap:8px"><div class="t" style="flex:1">${esc(c.nombre)}</div><div class="r">${fmtRel(new Date(c.ultimo.ts * 1000).toISOString())}</div></div><div class="s">${esc(c.ultimo.autor ? c.ultimo.autor + ': ' : '')}${esc(c.ultimo.texto)}</div></div></div>`).join('')).join('') + (m.slack.error ? `<div class="empty">${esc(m.slack.error)}</div>` : '') : '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'}</div>
+        <div class="card pane${m.canal ? ' conv' : ''}">${m.canal ? '<button class="btn sm volverm" data-act="msgVolver">' + ic('chevL', 2.2) + ' Chats</button>' + canalHtml() : `<div class="empty" style="padding-top:120px"><b>Elegí una conversación</b>Podés responder en el canal o en un hilo, o convertir un mensaje en ticket.</div>`}</div></div>`;
     }
   } else {
     body = `<div class="card" style="max-width:760px"><div class="integ"><div class="ic" style="background:#25d366">W</div><div><h3>WhatsApp</h3><div class="cap" style="margin-bottom:10px">Por qué no está integrado</div>
@@ -2875,6 +2960,7 @@ const COLS = {
   Altas: { titulo: 'alta o baja', campos: [['Tipo', 'select', ['Alta', 'Baja']], ['Persona', 'list:pers'], ['Empresa', 'select', ['ACME', 'ACME SUR', 'PARTNER']], ['Sector', 'list:sect'], ['Fecha', 'date'], ['Notas', 'textarea']] },
   Licencias: { titulo: 'licencia', campos: [['Producto', 'list:prod'], ['Plan', 'text'], ['Persona', 'list:pers'], ['Email', 'text'], ['Empresa', 'select', ['ACME', 'ACME SUR', 'PARTNER']], ['Desde', 'date'], ['Estado', 'select', ['Asignada', 'Libre', 'Dada de baja']], ['Notas', 'textarea']] },
   Recordatorios: { titulo: 'recordatorio', campos: [['Recordatorio', 'text'], ['Fecha', 'date'], ['Estado', 'select', ['Pendiente', 'Hecho']], ['Detalle', 'textarea']] },
+  Accesos: { titulo: 'acceso', campos: [['Nombre', 'text'], ['Link', 'text'], ['Categoría', 'select', ['Workspace', 'Red', 'Seguridad', 'Proveedor', 'Otro']], ['Notas', 'textarea']] },
   Proveedores: { titulo: 'proveedor', campos: [['Nombre', 'text'], ['Servicio', 'text'], ['Contacto', 'text'], ['Teléfono', 'text'], ['Email', 'text'], ['Web o portal', 'text'], ['Horario de soporte', 'text'], ['Contrato hasta', 'date'], ['Notas', 'textarea']] },
 };
 /* Borrar o desasignar pide un segundo toque: el botón cambia por unos segundos y hay que tocarlo de nuevo. */
@@ -3294,6 +3380,55 @@ function vProveedores() {
     : `<div class="card"><div class="empty"><b>Sin proveedores</b>Agregá a quienes te dan soporte externo (servicio técnico, proveedores de sistemas, internet, telefonía).</div></div>`}`;
 }
 
+/* ───────────── Celular: menú "Más", tablas como tarjetas y volver en Mensajes ───────────── */
+function masMenu() {
+  const B = S.badges || {}, secs = [];
+  vistasNav().forEach(v => { if (v[3] || !secs.length) secs.push([v[3] || '', []]); secs[secs.length - 1][1].push(v); });
+  sheet(`<div class="sh"><h2>Todas las secciones</h2><button class="btn ghost x" data-act="cerrar">${ic('close')}</button></div><div class="sb">
+    <button class="btn masbus" data-act="masBuscar">${ic('search', 2)} Buscar en toda la app</button>
+    ${secs.map(([n, L]) => `<div class="mashd">${esc(n)}</div><div class="masgrid">${L.map(([k, nom, i]) => `<button class="mastile${S.view === k ? ' on' : ''}" data-act="masIr" data-v="${k}">${ntile(k, i)}<span>${esc(nom)}</span>${B[k] ? `<b class="mbb">${B[k]}</b>` : ''}</button>`).join('')}</div>`).join('')}
+    <div class="masgrid" style="margin-top:14px"><button class="mastile" data-act="masPers">${ntile('tema', 'palette')}<span>Personalizar</span></button></div></div>`);
+}
+/* En el celular las tablas se ven como tarjetas: cada celda lleva el nombre de su columna y la principal va arriba. */
+function tablasMovil(root) {
+  (root || document).querySelectorAll('table.tb').forEach(t => {
+    const th = [...t.querySelectorAll('thead th')].map(x => x.textContent.trim());
+    if (th.length < 4) return;
+    t.classList.add('tbm');
+    let ip = -1; for (const p of ['ticket', 'resumen', 'recordatorio', 'que', 'nombre', 'material', 'equipo', 'producto', 'persona', 'usuario']) { ip = th.findIndex(x => normU(x) === p); if (ip >= 0) break; }
+    t.querySelectorAll('tbody tr:not([data-mv])').forEach(tr => { tr.dataset.mv = 1; [...tr.children].forEach((td, i) => { if (th[i]) td.dataset.l = th[i]; else td.classList.add('acc'); if (i === ip) td.classList.add('mp'); }); });
+  });
+}
+new MutationObserver(() => { cancelAnimationFrame(tablasMovil.r); tablasMovil.r = requestAnimationFrame(() => tablasMovil()); }).observe(document.body, { childList: true, subtree: true });
+
+/* ───────────── Vista: Accesos (links a la consola de cada servicio; nunca contraseñas) ───────────── */
+const ACC_BASE = [
+  { Nombre: 'Slack', Link: 'https://app.slack.com', Categoría: 'Workspace', Notas: 'Cambiá el link por el de administración de tu workspace (tuempresa.slack.com/admin).' },
+  { Nombre: 'Microsoft 365 admin', Link: 'https://admin.microsoft.com', Categoría: 'Workspace', Notas: '' },
+  { Nombre: 'Adobe Admin Console', Link: 'https://adminconsole.adobe.com', Categoría: 'Workspace', Notas: '' },
+  { Nombre: 'Google Admin', Link: 'https://admin.google.com', Categoría: 'Workspace', Notas: '' },
+  { Nombre: 'Hik-Connect', Link: 'https://www.hik-connect.com', Categoría: 'Seguridad', Notas: 'Cámaras' },
+  { Nombre: 'Router', Link: '', Categoría: 'Red', Notas: 'Poné la dirección del router, por ejemplo http://10.0.0.1 (funciona estando en la red de la oficina).' },
+];
+const ACC_MARCAS = [[/slack/i, '#4a154b'], [/microsoft|office|365|azure|entra|outlook|teams/i, '#0078d4'], [/adobe|acrobat/i, '#eb1000'], [/google|workspace|gmail/i, '#1a73e8'], [/hik/i, '#d7000f'], [/router|forti|firewall|wifi|unifi|mikrotik|red\b|switch/i, '#1f9d55', 'wifi'], [/jira|atlassian/i, '#0052cc'], [/bitwarden/i, '#175ddc', 'lock'], [/c[aá]mara|nvr|dvr/i, '#5856d6']];
+const accMarca = a => { const t = (a.Nombre || '') + ' ' + (a.Link || ''); const m = ACC_MARCAS.find(x => x[0].test(t)); return { col: m ? m[1] : '#6e6e8c', ico: m && m[2] }; };
+const accHost = l => { try { return new URL(l).host.replace(/^www\./, ''); } catch (e) { return ''; } };
+function vAccesos() {
+  if (!S.col) return colCarga('Accesos');
+  const L = (S.col.Accesos || []).slice(), cats = [...new Set(L.map(a => a.Categoría || 'Otro'))].sort((a, b) => (a === 'Workspace' ? -1 : b === 'Workspace' ? 1 : a.localeCompare(b)));
+  const tile = a => { const { col, ico } = accMarca(a), h = accHost(a.Link); const inner = `<span class="accic" style="background:${col}">${ico ? ic(ico, 2) : esc(String(a.Nombre || '?').trim().charAt(0).toUpperCase())}</span><span class="accmain"><b>${esc(a.Nombre || 'Sin nombre')}</b><span>${h ? esc(h) : '<span style="color:var(--warn,#ff9f0a)">Falta el link</span>'}</span></span>`;
+    return `<div class="card acct">${a.Link ? `<a class="acclink" href="${esc(a.Link)}" target="_blank" rel="noopener" title="${esc(a.Notas || a.Link)}">${inner}${ic('ext', 2)}</a>` : `<div class="acclink" data-reg="Accesos:${a._fila}" style="cursor:pointer">${inner}</div>`}<button class="btn ghost sm ico" data-reg="Accesos:${a._fila}" title="Editar">${ic('pen', 2)}</button></div>`; };
+  return head('Accesos', 'Atajos a la consola de cada servicio', `<button class="btn pri" data-act="nuevoReg" data-c="Accesos">${ic('plus', 2.2)} Agregar acceso</button>`) + `
+  <div class="note" style="margin-bottom:16px">${ic('lock', 2).replace('<svg', '<svg width="13" height="13" style="vertical-align:-2px"')} Acá van solo los links. Usuarios y contraseñas siguen en Bitwarden.</div>
+  ${L.length ? cats.map(cat => `<h3 class="acchd">${esc(cat)}</h3><div class="accgrid">${L.filter(a => (a.Categoría || 'Otro') === cat).sort((a, b) => String(a.Nombre).localeCompare(String(b.Nombre))).map(tile).join('')}</div>`).join('')
+    : `<div class="card"><div class="empty"><b>Todavía no cargaste accesos</b>Puedo agregar los de siempre: ${ACC_BASE.map(a => esc(a.Nombre)).join(', ')}. Después los editás con tus links.<br><br><button class="btn pri" data-act="accBase">${ic('plus', 2.2)} Cargar los de siempre</button></div></div>`}`;
+}
+async function accBase(btn) {
+  btn.disabled = true; btn.textContent = 'Cargando…';
+  try { for (const a of ACC_BASE) S.col.Accesos = await api('guardarRegistro', 'Accesos', Object.assign({ _fila: null }, a)); render(); toast('Listo: editá el de Slack y el del router con tus links'); }
+  catch (e) { btn.disabled = false; falla(e); render(); }
+}
+
 function abrirReg(c, fila, tipo, pre) {
   const def = COLS[c]; const R = (S.col && S.col[c]) || [];
   const r = fila ? R.find(x => String(x._fila) === String(fila)) || {} : { Tipo: tipo || undefined, Estado: c === 'Recordatorios' ? 'Pendiente' : c === 'Prestamos' ? 'Prestado' : c === 'Vencimientos' ? 'Activo' : c === 'Licencias' ? 'Asignada' : undefined, Producto: c === 'Licencias' && S.licProd !== 'todos' ? S.licProd : undefined, Desde: c === 'Prestamos' || c === 'Licencias' ? hoyISO() : undefined, Fecha: c === 'Altas' ? hoyISO() : undefined };
@@ -3333,7 +3468,8 @@ async function guardarReg(c, fila, btn, extra) {
   if (c === 'Altas' && !fila) { reg.Tipo = btn.dataset.tipo || reg.Tipo || 'Alta'; reg.Estado = 'En curso'; reg.Pasos = ''; }
   Object.assign(reg, extra || {});
   if (c === 'Recordatorios') { const ant = fila ? (S.col.Recordatorios || []).find(x => String(x._fila) === String(fila)) || {} : {}; if (!fila) reg.Creado = hoyISO(); reg['Hecho el'] = reg.Estado === 'Hecho' ? (ant['Hecho el'] || hoyISO()) : ''; }
-  const req = { Recordatorios: 'Recordatorio', Vencimientos: 'Nombre', Prestamos: 'Equipo', Altas: 'Persona', Proveedores: 'Nombre', Licencias: 'Producto' }[c];
+  if (c === 'Accesos' && reg.Link && !/^https?:\/\//i.test(reg.Link)) reg.Link = (/^(\d{1,3}\.){3}\d{1,3}/.test(reg.Link) ? 'http://' : 'https://') + reg.Link;
+  const req = { Accesos: 'Nombre', Recordatorios: 'Recordatorio', Vencimientos: 'Nombre', Prestamos: 'Equipo', Altas: 'Persona', Proveedores: 'Nombre', Licencias: 'Producto' }[c];
   if (!reg[req]) return toast('Completá el campo ' + req);
   btn.disabled = true;
   try {
@@ -3994,6 +4130,12 @@ document.addEventListener('click', async e => {
   if (a === 'devuelto') return guardarReg('Prestamos', el.dataset.f, el, { 'Estado': 'Devuelto', 'Devuelto el': new Date().toISOString().slice(0, 10) });
   if (a === 'paso') return togglePaso(el.dataset.f, el.dataset.p);
   if (a === 'recAgregar') return recAgregar();
+  if (a === 'accBase') return accBase(el);
+  if (a === 'masMenu') return masMenu();
+  if (a === 'masIr') { cerrarSheet(); return go(el.dataset.v); }
+  if (a === 'masBuscar') { cerrarSheet(); return setTimeout(abrirBuscador, 220); }
+  if (a === 'masPers') { cerrarSheet(); return setTimeout(abrirPersonalizar, 220); }
+  if (a === 'msgVolver') { const m = S.msg; if (m.tab === 'gmail') { m.hilo = null; m.hiloId = null; } else { m.canal = null; m.hiloTs = null; m.hiloMsgs = null; } return render(); }
   if (a === 'recHecho') { e.stopPropagation(); return recHecho(el.dataset.f); }
   if (a === 'asPreguntar') { const t = $('#asq'); return asPreguntar(t ? t.value : ''); }
   if (a === 'asEj') return asPreguntar(el.dataset.q);

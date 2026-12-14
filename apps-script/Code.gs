@@ -54,8 +54,11 @@ function doGet() {
     return HtmlService.createHtmlOutput('<p style="font-family:-apple-system,sans-serif;padding:40px">Acceso denegado.</p>');
   }
   return HtmlService.createTemplateFromFile('Index').evaluate()
-    .setTitle('Soporte IT · ACME')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    .setTitle('Soporte IT')
+    .setFaviconUrl('https://raw.githubusercontent.com/leosuarrzz/it-support-dashboard/main/docs/app-icon.png')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
+    .addMetaTag('apple-mobile-web-app-capable', 'yes')
+    .addMetaTag('mobile-web-app-capable', 'yes');
 }
 
 function props_() { return PropertiesService.getScriptProperties(); }
@@ -486,6 +489,8 @@ var COLECCIONES = {
   Proveedores: { prefijo: 'PV', columnas: ['ID', 'Nombre', 'Servicio', 'Contacto', 'Teléfono', 'Email', 'Web o portal', 'Horario de soporte', 'Contrato hasta', 'Notas', 'Última actualización'] },
   // Recordatorios propios: nunca se borran (los hechos quedan guardados con su fecha).
   Recordatorios: { prefijo: 'REC', columnas: ['ID', 'Recordatorio', 'Detalle', 'Fecha', 'Estado', 'Creado', 'Hecho el', 'Última actualización'] },
+  // Accesos: links a las consolas de cada servicio (Slack, Microsoft, Adobe, router...). Solo links, nunca contraseñas.
+  Accesos: { prefijo: 'ACC', columnas: ['ID', 'Nombre', 'Link', 'Categoría', 'Notas', 'Última actualización'] },
 };
 
 function leerColeccion_(nombre) {
@@ -580,6 +585,11 @@ function getColecciones() {
 function guardarRegistro(nombre, reg) {
   guard_();
   var def = COLECCIONES[nombre]; if (!def) throw new Error('Colección desconocida.');
+  if (nombre === 'Accesos') {
+    var lk = String(reg.Link || '').trim();
+    if (lk && !/^https?:\/\/\S+$/i.test(lk)) throw new Error('El link tiene que empezar con http:// o https://');
+    if (/(contrase(ñ|n)a|password|passwd|pass|pwd|clave|pin|usuario|user)\s*[:=]/i.test(String(reg.Notas || '') + ' ' + lk) || /\/\/[^\/\s]*:[^\/\s]*@/.test(lk)) throw new Error('Acá van solo links: las contraseñas siguen en Bitwarden.');
+  }
   var lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
     var sh = columnasCol_(hoja_(datosSS_(), nombre, def.columnas), def.columnas);
