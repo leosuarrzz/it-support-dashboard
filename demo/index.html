@@ -695,6 +695,11 @@ a.row{color:inherit;text-decoration:none}
   .masgrid{grid-template-columns:repeat(4,1fr)}
 }
 @media (max-width:380px){.masgrid{grid-template-columns:repeat(3,1fr)}.head h1{font-size:27px}}
+.bklinks{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:10px;font-size:13px}
+.bklinks a{display:inline-flex;align-items:center;gap:5px}
+.bklinks svg{width:14px;height:14px}
+.row.bkvm .dot{margin-top:6px;align-self:flex-start}
+.row.bkvm .s{white-space:normal;overflow:visible}
 </style>
 </head>
 <body>
@@ -912,6 +917,9 @@ window.__avisos = { configurado: true, url: '#', puedePublicar: true, visto: 0, 
     pedidoSegunMails: o => { window.__pmLast = o; (window.__pmAll = window.__pmAll || []).push(o.pedido); return espera(/laptop/i.test(o.pedido) ? { mails: 3, cambio: true, nombre: 'Laptop Lenovo ThinkPad E14 Gen 6', cantidad: 3, plan: '', motivo: 'El proveedor no tenía las Dell 16 Pro y aceptaste las Lenovo ThinkPad E14 Gen 6.', fuente: { hilo: 'abc123', fecha: new Date().toISOString(), de: 'Ventas Proveedor', asunto: 'RE: Cotización 3 laptops' } } : /acrobat/i.test(o.texto + o.pedido) ? { mails: 2, cambio: true, nombre: 'Adobe Acrobat Standard', cantidad: 1, plan: 'Anual', motivo: 'Al final se compró Standard en vez de Pro.', fuente: { hilo: 'def', fecha: new Date().toISOString(), de: 'Adobe', asunto: 'Tu pedido' } } : { mails: 1, cambio: false }, 700); },
     preguntarAsistente: (q, antes) => espera({ respuesta: 'Esto ya pasó antes y se resolvió así [1]:\n1. Abrí Servicios y reiniciá **Cola de impresión**.\n2. Borrá los trabajos trabados en C:\\Windows\\System32\\spool\\PRINTERS.\n3. Volvé a mandar la impresión. Si es la del piso 2, revisá también la guía [2].', encontrado: true, usadas: [1, 2], fuentes: [{ n: 1, tipo: 'ticket', titulo: 'La impresora no imprime, queda en cola', ref: tickets[0] ? tickets[0].tab + '#' + tickets[0].id : '', fecha: '2026-11-03' }, { n: 2, tipo: 'guia', titulo: '7. IMPRESORAS', ref: '#', fecha: '' }, { n: 3, tipo: 'ticket', titulo: 'No escanea a la carpeta', ref: 'x#1', fecha: '2025-08-01' }], base: new Date().toISOString(), N: 812 }, 900),
     buscarSlack: q => espera([{ canal: 'C1', canalNombre: '#soporte', dm: false, autor: 'Tomás Benítez', texto: 'El correo no anda desde la mañana, ' + q, ts: String(Date.now() / 1000 - 86400 * 3), hilo: '' }, { canal: 'D1', canalNombre: 'Mariela', dm: true, autor: 'Mariela', texto: 'Gracias por lo de la impresora ' + q, ts: String(Date.now() / 1000 - 7200), hilo: '' }], 120),
+    getBackupsVM: () => espera(window.__bkvm || { consola: 'https://console.cloud.google.com/compute/machineImages?project=x', scheduler: 'https://console.cloud.google.com/cloudscheduler?project=x', dia: 15, leido: new Date().toISOString(),
+      vms: [{ vm: 'backend-1', nombre: 'Backend', estado: 'ok', total: 2, delMes: { nombre: 'backend-151226', estado: 'READY', creada: '2026-12-15T05:00:12Z', auto: true }, ultima: { nombre: 'backend-151226', estado: 'READY', creada: '2026-12-15T05:00:12Z', auto: true } },
+        { vm: 'frontend-1', nombre: 'Frontend', estado: 'espera', total: 1, delMes: null, ultima: { nombre: 'frontend-151126', estado: 'READY', creada: '2026-11-15T05:00:40Z', auto: true } }] }),
     getCalendario: (d, h) => espera({ eventos: (window.__ev || []).filter(e => e.inicio.slice(0, 10) <= h && (e.fin || e.inicio).slice(0, 10) >= d).sort((x, y) => x.inicio.localeCompare(y.inicio)), general: window.__gen }),
     crearEvento: d => { window.__ultEv = d; const fin = d.fechaFin || d.fecha; const e = { id: 'ev' + Math.random(), cal: d.cal, titulo: d.titulo, todoElDia: !!d.todoElDia, inicio: d.todoElDia ? d.fecha : new Date(d.fecha + 'T' + d.horaIni).toISOString(), fin: d.todoElDia ? fin : new Date(fin + 'T' + d.horaFin).toISOString(), lugar: d.lugar, desc: d.desc, color: d.color || '', recurrente: !!d.repetir }; e.k = e.id + '|' + e.inicio; window.__ev.push(e); return espera(e); },
     borrarEvento: (id, cal, ini, serie) => { window.__borrado = [id, ini, serie]; window.__ev = window.__ev.filter(e => e.id !== id); return espera(true); },
@@ -1268,8 +1276,34 @@ function vInicio() {
       ${ver('agenda') ? agendaCard() : ''}
       ${ver('categoria') ? `<div class="card"><h3>Por categoría</h3><div class="cap">Pendientes actuales</div>${hbars(contar(P, t => t.cat).slice(0, 7).map(r => Object.assign(r, { go: { cat: r.label, estado: 'pend' } })))}</div>` : ''}
       ${ver('atencion') ? atencionCard() : ''}
+      ${ver('backupvm') ? backupVmCard() : ''}
     </div>
   </div>`;
+}
+/* Backup de VMs: imagen del mes de cada VM en Google Cloud (se crean el 15 a las 2:00). */
+async function cargarBackupVm(forzar) {
+  if (cargarBackupVm.on) return; cargarBackupVm.on = true;
+  try { S.bkvm = Object.assign(await api('getBackupsVM', !!forzar), { t: Date.now() }); }
+  catch (e) { S.bkvm = { vms: [], error: String(e.message || e), t: Date.now() }; }
+  finally { cargarBackupVm.on = false; }
+  if (S.view === 'inicio') render();
+}
+const BKVM_EST = { ok: ['ok', 'Lista', 'var(--good)'], creando: ['pend', 'Creándose', 'var(--warn)'], espera: ['', 'Se crea el 15', 'var(--text3)'], falta: ['crit', 'Falta', 'var(--crit)'] };
+const fmtDiaH = s => { const d = new Date(s); return d.toLocaleDateString('es-UY', { day: 'numeric', month: 'short' }) + ' ' + hm(d); };
+function backupVmCard() {
+  const B = S.bkvm;
+  if ((!B || Date.now() - B.t > 600000) && !cargarBackupVm.on) after(() => cargarBackupVm());
+  const fila = v => {
+    const e = BKVM_EST[v.estado] || BKVM_EST.falta, m = v.delMes, u = v.ultima;
+    const det = m ? `${esc(m.nombre)} · ${m.estado === 'READY' ? 'creada' : esc(m.estado.toLowerCase())} el ${fmtDiaH(m.creada)}`
+      : v.estado === 'espera' ? `Se crea el ${B.dia || 15} a las 2:00` : 'No hay imagen de este mes';
+    return `<div class="row bkvm"><span class="dot" style="background:${e[2]}"></span><div class="main"><div class="t">${esc(v.nombre)} <span style="color:var(--text3);font-weight:400">· ${esc(v.vm)}</span></div>
+      <div class="s">${det}</div>${u && (!m || u.nombre !== m.nombre) ? `<div class="s">Última: ${esc(u.nombre)} · ${fmtDiaH(u.creada)}</div>` : !u ? '<div class="s">Todavía no hay ninguna imagen</div>' : ''}</div>
+      <div class="r"><span class="chip ${e[0]}">${e[1]}</span></div></div>`;
+  };
+  const links = B && B.consola ? `<div class="bklinks"><a href="${esc(B.consola)}" target="_blank" rel="noopener">${ic('link')} Imágenes de máquina</a><a href="${esc(B.scheduler)}" target="_blank" rel="noopener">${ic('clock')} Cloud Scheduler</a></div>` : '';
+  return `<div class="card"><h3>Backup de VMs<a class="more" href="#" data-act="bkvmAct">Actualizar</a></h3><div class="cap">Imagen del mes en Google Cloud · el 15 a las 2:00</div>
+    <div class="list">${!B ? '<div class="skel"></div><div class="skel"></div>' : B.error ? `<div class="empty"><b>${esc(B.error)}</b></div>` : B.vms.map(fila).join('')}</div>${links}</div>`;
 }
 function recientes() {
   const g = S.msg.gmail, sl = S.msg.slack; const it = [];
@@ -1282,7 +1316,7 @@ function recientes() {
 const PREFS_DEF = { acento: 'azul', fondo: 'aurora', tema: 'auto', letra: 'normal', ocultas: [], orden: [], inicioOcultas: [], stockTk: [] };
 let PREFS = Object.assign({}, PREFS_DEF);
 const ACENTOS = { azul: ['#0a84ff', '#2b8cff', '#0068e0', '10,132,255'], violeta: ['#8e5cf6', '#a07bff', '#6b3fe0', '142,92,246'], rosa: ['#ff2d78', '#ff5c98', '#e0105c', '255,45,120'], rojo: ['#ff3b30', '#ff6159', '#d92a20', '255,59,48'], naranja: ['#ff8a00', '#ffa133', '#e06d00', '255,138,0'], verde: ['#22b45a', '#3ccf72', '#17924a', '34,180,90'], turquesa: ['#0fb5c2', '#2fd0dc', '#0796a3', '15,181,194'], grafito: ['#636a78', '#7d8594', '#4b515d', '99,106,120'] };
-const TARJETAS_INICIO = [['avisos', 'Avisos importantes'], ['numeros', 'Números de arriba'], ['notif', 'Notificaciones'], ['agenda', 'Agenda de la semana'], ['pendientes', 'Pendientes más antiguos'], ['mes', 'Tickets por mes'], ['jira', 'Jira'], ['categoria', 'Por categoría'], ['atencion', 'Para tener en cuenta']];
+const TARJETAS_INICIO = [['avisos', 'Avisos importantes'], ['numeros', 'Números de arriba'], ['notif', 'Notificaciones'], ['agenda', 'Agenda de la semana'], ['pendientes', 'Pendientes más antiguos'], ['mes', 'Tickets por mes'], ['jira', 'Jira'], ['categoria', 'Por categoría'], ['atencion', 'Para tener en cuenta'], ['backupvm', 'Backup de VMs']];
 const ver = k => !PREFS.inicioOcultas.includes(k);
 function aplicarPrefs() {
   const r = document.documentElement, a = ACENTOS[PREFS.acento] || ACENTOS.azul;
@@ -3984,6 +4018,7 @@ document.addEventListener('click', async e => {
   if (a === 'mas') { S.tk.lim += 300; return render(); }
   if (a === 'tema') { const r = document.documentElement; const osc = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; PREFS.tema = osc ? 'claro' : 'oscuro'; return cambioPrefs(); }
   if (a === 'recargar') return boot(true);
+  if (a === 'bkvmAct') { S.bkvm = null; cargarBackupVm(true); return render(); }
   if (a === 'recargarMsg') { if (S.msg.tab === 'gmail') { S.msg.gmail = null; S.msg.hilo = null; } else { S.msg.slack = null; S.msg.canal = null; } return render(); }
   if (a === 'mailTicket') { const h = S.msg.gmail.hilos.find(x => x.id === S.msg.hiloId); const u = S.T.find(t => t.persona && t.persona.email && h.deEmail && t.persona.email.toLowerCase() === h.deEmail.toLowerCase()); return nuevoTicket({ usuario: u ? u.nombre : h.de, ticket: h.asunto, origen: 'un mail de ' + h.de }); }
   if (a === 'slackTicket') { const m = slackLista()[+el.dataset.i]; return nuevoTicket({ usuario: m.autor, ticket: m.texto.slice(0, 300), origen: 'Slack' }); }

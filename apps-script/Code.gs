@@ -717,6 +717,67 @@ function taparCredenciales_(t) {
   return enmascarar_(t).replace(/(contrase(?:ñ|n)as?|claves?|password|passwd|pass|pwd|\bpin\b)\b[^\n]*/gi, '$1 ••••••');
 }
 
+/* ───────────── Backup de VMs (solo lectura) ─────────────
+   El día 15 de cada mes a las 2:00 Cloud Scheduler crea una imagen de máquina de cada VM.
+   Acá solo se listan (machineImages.list) con el token del usuario: el token nunca sale del servidor. */
+var BACKUP_VM = { proyecto: 'mi-proyecto-gcp', dia: 15, vms: [['backend-1', 'Backend'], ['frontend-1', 'Frontend']] };
+
+function getBackupsVM(forzar) {
+  guard_();
+  var cache = CacheService.getUserCache(), k = 'backup_vm_v1', tz = 'America/Montevideo';
+  if (!forzar) { try { var c = JSON.parse(cache.get(k) || 'null'); if (c) return c; } catch (e) { /* sin cache */ } }
+  var P = BACKUP_VM.proyecto, out = {
+    consola: 'https://console.cloud.google.com/compute/machineImages?project=' + P,
+    scheduler: 'https://console.cloud.google.com/cloudscheduler?project=' + P,
+    vms: [], leido: new Date().toISOString()
+  };
+  var base = 'https://compute.googleapis.com/compute/v1/projects/' + P + '/global/machineImages?maxResults=500'
+    + '&fields=' + encodeURIComponent('items(name,status,creationTimestamp,sourceInstance,labels),nextPageToken');
+  var imgs = [], pt = '', vueltas = 0, conProyecto = false;
+  while (true) {
+    var h = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+    if (conProyecto) h['x-goog-user-project'] = P;
+    var r = UrlFetchApp.fetch(base + (pt ? '&pageToken=' + encodeURIComponent(pt) : ''), { headers: h, muteHttpExceptions: true });
+    var code = r.getResponseCode(), txt = r.getContentText();
+    if (code !== 200) {
+      var msj = ''; try { msj = String(JSON.parse(txt).error.message || ''); } catch (e) { msj = txt.slice(0, 200); }
+      // La API de Compute puede no estar habilitada en el proyecto propio de Apps Script: se reintenta cobrando la consulta al proyecto de las VMs.
+      if (code === 403 && !conProyecto && /has not been used|is disabled|SERVICE_DISABLED/i.test(txt)) { conProyecto = true; continue; }
+      if (code === 403 && /scope/i.test(txt)) out.error = 'Falta autorizar la app para leer Google Cloud: recargala y aceptá el permiso nuevo.';
+      else if (code === 403 && conProyecto && /serviceusage|USER_PROJECT_DENIED/i.test(txt)) out.error = 'Falta permiso para consultar la API de Compute desde el proyecto de las VMs (serviceusage.services.use).';
+      else if (code === 403 || code === 401) out.error = 'Falta permiso de lectura en Google Cloud (rol verImagenesVM).';
+      else out.error = 'No pude leer las imágenes de Google Cloud (código ' + code + ').';
+      console.warn('Backup VMs ' + code + ': ' + msj);
+      try { cache.put(k, JSON.stringify(out), 120); } catch (e) { /* sin cache */ }
+      return out;
+    }
+    var j = JSON.parse(txt);
+    (j.items || []).forEach(function (m) {
+      imgs.push({ nombre: m.name, estado: m.status, creada: m.creationTimestamp, origen: String(m.sourceInstance || ''),
+        auto: !!(m.labels && m.labels['creado-por'] === 'backup-automatico') });
+    });
+    pt = j.nextPageToken || '';
+    if (!pt || ++vueltas >= 20) break;
+  }
+  var ahora = new Date(), mes = Utilities.formatDate(ahora, tz, 'yyyy-MM'),
+    dia = +Utilities.formatDate(ahora, tz, 'd'), hora = +Utilities.formatDate(ahora, tz, 'H');
+  // Antes del día 15 a las 3:00 todavía no corresponde que exista la imagen del mes (se crea a las 2:00).
+  var antes = dia < BACKUP_VM.dia || (dia === BACKUP_VM.dia && hora < 3);
+  out.vms = BACKUP_VM.vms.map(function (v) {
+    var mias = imgs.filter(function (m) { return /\/instances\/([^/]+)$/.test(m.origen) && m.origen.split('/').pop() === v[0]; })
+      .sort(function (a, b) { return String(b.creada).localeCompare(String(a.creada)); });
+    var delMes = mias.filter(function (m) { return Utilities.formatDate(new Date(m.creada), tz, 'yyyy-MM') === mes; })[0] || null;
+    var ultima = mias[0] || null, estado;
+    if (delMes) estado = delMes.estado === 'READY' ? 'ok' : /^(CREATING|UPLOADING)$/.test(delMes.estado) ? 'creando' : 'falta';
+    else estado = antes ? 'espera' : 'falta';
+    var lim = function (m) { return m ? { nombre: m.nombre, estado: m.estado, creada: m.creada, auto: m.auto } : null; };
+    return { vm: v[0], nombre: v[1], estado: estado, delMes: lim(delMes), ultima: lim(ultima), total: mias.length };
+  });
+  out.dia = BACKUP_VM.dia;
+  try { cache.put(k, JSON.stringify(out), 600); } catch (e) { /* sin cache */ }
+  return out;
+}
+
 function carpetaInstr_() { return DriveApp.getFolderById(CONFIG.INSTR_CARPETA_ID); }
 
 /** Guía de IT por temas, carpetas y archivos de INSTRUCTIVOS y soluciones guardadas desde la app. */
